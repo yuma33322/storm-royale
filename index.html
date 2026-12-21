@@ -70,6 +70,12 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #adminOverlay table{min-width:740px}
 #adminOverlay .admin-ban{background:#a83245}
 #adminOverlay .admin-unban{background:#287c60}
+#registerOverlay{z-index:12000;background:radial-gradient(circle at 50% 25%,#183b5bfa,#020711fa);padding:18px;box-sizing:border-box}
+#registerOverlay .register-card{width:min(460px,94vw);padding:28px;background:#0c1b2c;border:1px solid #4d789d;border-radius:16px;box-shadow:0 22px 80px #000d;text-align:center;box-sizing:border-box}
+#registerOverlay input{width:100%;box-sizing:border-box;padding:13px 14px;margin:10px 0;background:#07111d;color:#fff;border:1px solid #54718e;border-radius:8px;font-size:18px}
+#registerOverlay .register-help{color:#a9bdd2;font-size:13px}
+#registerError{min-height:24px;color:#ff9292;font-size:13px}
+#registerOverlay button:disabled{opacity:.55;cursor:wait}
 </style></head><body>
 <div id="hud">
 <div id="flash" class="o"></div><div id="sv" class="o"></div><div id="scope" class="o"></div>
@@ -105,15 +111,18 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
     <p id="bannedReason" style="font-size:13px;color:#bfa7ad;margin:0"></p>
     <p style="font-size:12px;color:#95838a;margin-top:22px">心当たりがない場合はゲーム管理者にお問い合わせください。</p>
   </div>
+</div><div id="registerOverlay" class="pn" style="display:none" role="dialog" aria-modal="true" aria-label="ユーザー名登録">
+<div class="register-card"><h1 id="registerTitle" style="font-size:28px;letter-spacing:1px">ユーザー名を登録</h1><p id="registerDescription" class="register-help">ゲームで表示する名前を決めてください。</p><input id="registerName" type="text" maxlength="16" placeholder="4文字以上のユーザー名" autocomplete="nickname" onkeydown="if(event.key==='Enter')submitUsername()"><div class="register-help">4〜16文字 · 他のプレイヤーと同じ名前は使えません。</div><div id="registerError"></div><button id="registerSubmit" onclick="submitUsername()" style="width:100%">登録してゲームを始める</button></div>
 </div><div id="end" class="pn" style="display:none"></div>
 <script>
 /* 自前サーバー用: Claudeのページ以外で動くときは、WebSocketで部屋の通信を行う */
 if(typeof claude==='undefined'){window.claude={use:async n=>{if(n!=='room')return null;return{join:name=>new Promise((res,rej)=>{
-const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?token='+encodeURIComponent(ACCOUNT.token));let me=null,peers=[],hs=[],mine={},done=false;
+const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?token='+encodeURIComponent(ACCOUNT.token));let me=null,peers=[],hs=[],mhs=[],mine={},done=false;
 const room={name,get peerId(){return me},presence:p=>{for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}const o=peers.find(x=>x.isMe);if(o)o.presence=Object.assign({},mine);if(ws.readyState===1)ws.send(JSON.stringify({t:'pres',patch:p}));return Promise.resolve()},
-peers:()=>peers,onPeers:h=>{hs.push(h);return()=>{hs=hs.filter(x=>x!==h)}},connected:()=>ws.readyState===1,leave:async()=>ws.close()};
+peers:()=>peers,onPeers:h=>{hs.push(h);return()=>{hs=hs.filter(x=>x!==h)}},onMessage:h=>{mhs.push(h);return()=>{mhs=mhs.filter(x=>x!==h)}},send:payload=>{if(ws.readyState===1)ws.send(JSON.stringify({t:'game',payload}))},connected:()=>ws.readyState===1,leave:async()=>ws.close()};
 ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.t==='hello'){me=d.id;ws.send(JSON.stringify({t:'join',name}))}
-else if(d.t==='peers'){peers=d.list.map(x=>({peer:x.peer,isMe:x.peer===me,sameTab:x.peer===me,kind:'viewer',guest:false,by:null,presence:x.presence}));if(!done){done=true;res(room)}hs.forEach(h=>h({peers}))}};
+else if(d.t==='peers'){peers=d.list.map(x=>({peer:x.peer,isMe:x.peer===me,sameTab:x.peer===me,kind:'viewer',guest:false,by:null,presence:x.presence}));if(!done){done=true;res(room)}hs.forEach(h=>h({peers}))}
+else if(d.t==='game'){mhs.forEach(h=>h(d.payload,d.from))}};
 ws.onerror=()=>rej(new Error('ws'));ws.onclose=event=>{if(event.code===4403)showBannedScreen('このアカウントは利用停止です。')};setTimeout(()=>{if(!done)rej(new Error('timeout'))},10000)})}}}}
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -167,7 +176,7 @@ else if(k==='chest'){m=new T.Group();bq(m,1.2,.5,.8,0,.25,0,0xd9a520);bq(m,1.24,
 else if(HL[k]){m=new T.Group();healModel(m,k);m.scale.setScalar(1.6);m.position.y=.7;g.add(m)}
 else{m=new T.Mesh(new T.BoxGeometry(...sz),mat(col));m.position.y=sz[1]/2+.3;m.castShadow=true;g.add(m)}
 if(k==='w'||k==='chest'){const bc=k==='chest'?0xffcc22:col,bm=new T.Mesh(new T.CylinderGeometry(.1,.1,4,6),new T.MeshBasicMaterial({color:bc,transparent:true,opacity:.35}));bm.position.y=2;g.add(bm);const rg=new T.Mesh(new T.RingGeometry(.55,.8,28),new T.MeshBasicMaterial({color:bc,transparent:true,opacity:.7,side:T.DoubleSide}));rg.rotation.x=-Math.PI/2;rg.position.y=.06;g.add(rg)}
-g.position.set(x,y,z);scene.add(g);const it={g,k,o,m,lid,by:m.position.y};items.push(it);return it}
+g.position.set(x,y,z);scene.add(g);const it={g,k,o,m,lid,by:m.position.y};items.push(it);if(NET.on&&NET.host&&state==='play'&&NET.r&&k!=='chest')NET.r.send({type:'drop',x:+x.toFixed(2),z:+z.toFixed(2),y:+y.toFixed(2),kind:k,item:o});return it}
 function rnd(x,z,boost=0,y){const r=Math.random();if(r<.35)spawnItem(x,z,'w',{t:WK[Math.floor(Math.random()*4)],r:rar(boost)},y);else if(r<.65){const t=WK[Math.floor(Math.random()*4)];spawnItem(x,z,'ammo',{t,n:AMN[t]},y)}else if(r<.73)spawnItem(x,z,'med',{n:1},y);else if(r<.83)spawnItem(x,z,'mini',{n:2},y);else if(r<.9)spawnItem(x,z,'big',{n:1},y);else spawnItem(x,z,'mat',{n:50},y)}
 function house(x,z,w,d){const c=[0xd8c8a8,0xc9a0a0,0xa0b8c9,0xb8c9a0][Math.floor(Math.random()*4)],y=H(x,z)-.3,hp=300,hh=4.3;
 addBox(x,y,z-d/2,w,hh,.4,c,{hp});addBox(x-w/2,y,z,.4,hh,d,c,{hp});addBox(x+w/2,y,z,.4,hh,d,c,{hp});
@@ -213,20 +222,66 @@ const hl=Object.keys(HL).map(k=>'<div class="hr"><div class="hn">'+HL[k].n+'<br>
 return '<h1>インベントリ</h1><div class="wrow">'+wp+'</div><div class="hbox">'+hl+'</div><div>建築素材: '+P.mats+' / HP '+Math.ceil(P.hp)+' / シールド '+Math.ceil(P.sh)+'</div><div style="opacity:.7">Tabで閉じる</div>'}
 function dnum(p,v,col,big){const e=document.createElement('div');e.className='dn';e.textContent=Math.round(v);e.style.color=col;e.style.fontSize=(big?34:24)+'px';$('hud').appendChild(e);dns.push({e,p:p.clone().add(V(R(-.4,.4),0,R(-.4,.4))),t:0})}
 function flushDN(b){const d=b.dn;b.dn=null;const p=V(b.p.x,b.p.y+2.1,b.p.z);if(d.sh>0)dnum(p,d.sh,'#3ab0ff',d.hd);if(d.hp>0)dnum(p.clone().add(V(0,.4,0)),d.hp,'#ffffff',d.hd)}
-let state='menu',teamSize=1,T0=0,kills=0,md=0,ads=0,locked=0,drag=0,build=0,bp='wall',msgT=0,bots=[],bmesh=[],hudT=0,inv=0,enemies=0,total=0;
+let state='menu',teamSize=1,T0=0,kills=0,md=0,ads=0,locked=0,drag=0,build=0,bp='wall',msgT=0,bots=[],bmesh=[],hudT=0,inv=0,enemies=0,total=0,botIdCounter=0;
 const keys={},rc=new T.Raycaster(),fw=V(0,0,0);
 function msg(t){$('msg').textContent=t;msgT=2.5}
 const AC=new(window.AudioContext||window.webkitAudioContext)();let nb;
 function snd(v=.3,len=.12){try{if(!nb){nb=AC.createBuffer(1,AC.sampleRate*.3,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*9)}
 const s=AC.createBufferSource(),g=AC.createGain();s.buffer=nb;g.gain.value=v;s.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
-const NET={r:null,code:'',host:false,on:0,rm:{},seed:0,peerId:'',name:'P'+Math.floor(Math.random()*900+100)},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const NET={r:null,code:'',host:false,on:0,rm:{},seed:0,peerId:'',botMap:{},botSyncT:0,matchEnded:false,name:'P'+Math.floor(Math.random()*900+100)},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
 const ACCOUNT={id:'',token:'',user:null,ready:null,banned:false,banMessage:''};
 function saveAccount(){try{localStorage.setItem('stormRoyaleAccount',JSON.stringify({id:ACCOUNT.id,token:ACCOUNT.token}))}catch(e){}}
 function readAccount(){try{const a=JSON.parse(localStorage.getItem('stormRoyaleAccount')||'null');if(a&&a.id&&a.token){ACCOUNT.id=a.id;ACCOUNT.token=a.token}}catch(e){}}
 function accountHeaders(){return {'Content-Type':'application/json','Authorization':'Bearer '+ACCOUNT.token}}
 async function apiCall(path,body,method){const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:accountHeaders(),body:body?JSON.stringify(body):undefined,cache:'no-store'});const d=await r.json().catch(()=>({error:'サーバー応答を読み取れません'}));if(!r.ok){const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;e.code=d.code||'';if(e.code==='ACCOUNT_BANNED'){showBannedScreen(e.message)}throw e}return d}
-async function ensureAccount(){if(ACCOUNT.banned)throw Object.assign(new Error(ACCOUNT.banMessage||'このアカウントは利用停止です。'),{code:'ACCOUNT_BANNED',status:403});if(ACCOUNT.ready)return ACCOUNT.ready;ACCOUNT.ready=(async()=>{readAccount();if(ACCOUNT.token){try{const d=await apiCall('/api/me');ACCOUNT.user=d.user;ACCOUNT.id=d.user.id;NET.name=d.user.name;return d.user}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403){ACCOUNT.banned=true;ACCOUNT.banMessage=e.message||'このアカウントは利用停止です。';showBannedScreen(ACCOUNT.banMessage);throw e}ACCOUNT.id='';ACCOUNT.token=''}}const d=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:NET.name})});const a=await d.json();if(!d.ok)throw new Error(a.error||'アカウント登録に失敗しました');ACCOUNT.id=a.id;ACCOUNT.token=a.token;ACCOUNT.user={id:a.id,name:a.name};NET.name=a.name;saveAccount();return ACCOUNT.user})();try{return await ACCOUNT.ready}catch(e){ACCOUNT.ready=null;if(e.code==='ACCOUNT_BANNED'||e.status===403){ACCOUNT.banned=true;ACCOUNT.banMessage=e.message||'このアカウントは利用停止です。';showBannedScreen(ACCOUNT.banMessage)}throw e}}
+let registerResolver=null,registerUpdateExisting=false,registerBusy=false;
+function requestUsername(updateExisting,initialName){
+  registerUpdateExisting=!!updateExisting;
+  $('registerTitle').textContent=registerUpdateExisting?'ユーザー名を設定':'ユーザー名を登録';
+  $('registerDescription').textContent=registerUpdateExisting?'以前の自動ユーザー名を新しい名前に変更してください。':'ゲームで表示する名前を決めてください。';
+  $('registerSubmit').textContent=registerUpdateExisting?'このユーザー名に変更':'登録してゲームを始める';
+  $('registerName').value=initialName||'';$('registerError').textContent='';$('registerOverlay').style.display='flex';
+  setTimeout(()=>$('registerName').focus(),40);
+  return new Promise(resolve=>{registerResolver=resolve});
+}
+async function submitUsername(){
+  if(registerBusy)return;
+  const name=$('registerName').value.normalize('NFKC').trim().replace(/\s+/g,' '),count=Array.from(name).length;
+  if(count<4||count>16||! /^[\p{L}\p{N} -]+$/u.test(name)){$('registerError').textContent='4〜16文字で入力してください。文字・数字・スペース・ハイフンが使えます。';return}
+  registerBusy=true;$('registerSubmit').disabled=true;$('registerError').textContent='登録を確認しています...';
+  try{
+    const update=registerUpdateExisting;
+    const response=await fetch(update?'/api/name':'/api/register',{method:'POST',headers:update?accountHeaders():{'Content-Type':'application/json'},body:JSON.stringify({name}),cache:'no-store'});
+    const data=await response.json().catch(()=>({error:'サーバー応答を読み取れません'}));
+    if(!response.ok)throw new Error(data.error||'ユーザー名を登録できませんでした。');
+    if(update){ACCOUNT.user=data.user;ACCOUNT.id=data.user.id;NET.name=data.user.name}
+    else{ACCOUNT.id=data.id;ACCOUNT.token=data.token;ACCOUNT.user={id:data.id,name:data.name};NET.name=data.name}
+    saveAccount();$('registerOverlay').style.display='none';$('registerError').textContent='';
+    const resolve=registerResolver;registerResolver=null;if(resolve)resolve(ACCOUNT.user);
+  }catch(error){$('registerError').textContent=error.message||'登録できませんでした。別の名前を試してください。'}
+  finally{registerBusy=false;$('registerSubmit').disabled=false}
+}
+async function ensureAccount(){
+  if(ACCOUNT.banned)throw Object.assign(new Error(ACCOUNT.banMessage||'このアカウントは利用停止です。'),{code:'ACCOUNT_BANNED',status:403});
+  if(ACCOUNT.ready)return ACCOUNT.ready;
+  ACCOUNT.ready=(async()=>{
+    readAccount();
+    if(ACCOUNT.token){
+      try{
+        const d=await apiCall('/api/me');ACCOUNT.user=d.user;ACCOUNT.id=d.user.id;NET.name=d.user.name;
+        if(/^P\d{3}$/.test(d.user.name||'')||d.user.name==='Player')return await requestUsername(true,'');
+        return d.user;
+      }catch(e){
+        if(e.code==='ACCOUNT_BANNED'||e.status===403){ACCOUNT.banned=true;ACCOUNT.banMessage=e.message||'このアカウントは利用停止です。';showBannedScreen(ACCOUNT.banMessage);throw e}
+        if(e.status!==401)throw e;
+        ACCOUNT.id='';ACCOUNT.token='';ACCOUNT.user=null;try{localStorage.removeItem('stormRoyaleAccount')}catch(_){}
+      }
+    }
+    return await requestUsername(false,'');
+  })();
+  try{return await ACCOUNT.ready}catch(e){ACCOUNT.ready=null;if(e.code==='ACCOUNT_BANNED'||e.status===403){ACCOUNT.banned=true;ACCOUNT.banMessage=e.message||'このアカウントは利用停止です。';showBannedScreen(ACCOUNT.banMessage)}throw e}
+}
 function showBannedScreen(message){
   ACCOUNT.banned=true;
   ACCOUNT.banMessage=message||'このアカウントは利用停止です。';
@@ -269,7 +324,7 @@ function mb(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=
 let srng=null,nT=0,shotId=0,lastShot=null;const SR=(a,b)=>a+(srng?srng():Math.random())*(b-a);
 async function joinParty(code,host){if(ACCOUNT.banned)return;$('lmsg').textContent='接続中...';try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);else $('lmsg').textContent='アカウント確認に失敗しました。';return}code=(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(code.length<4){$('lmsg').textContent='コードは4文字です';return}$('lmsg').textContent='接続中...';
 try{await ensureAccount();const R0=await claude.use('room');if(!R0)throw new Error('オンライン機能を使えません');NET.r=await R0.join('party-'+code)}catch(e){$('lmsg').textContent=e.message||'オンライン機能を使えません（アカウントまたはサーバー接続を確認してください）';return}
-NET.code=code;NET.host=!!host;NET.peerId=NET.r.peerId||'';NET.r.presence({nm:NET.name,hs:host?1:0,go:null});NET.r.onPeers(()=>lobbyUpd());lobbyUpd();$('lbtn').style.display='none';return true}
+NET.code=code;NET.host=!!host;NET.peerId=NET.r.peerId||'';NET.r.presence({nm:NET.name,hs:host?1:0,go:null});NET.r.onPeers(()=>lobbyUpd());NET.r.onMessage((payload,from)=>receiveGameMessage(payload,from));lobbyUpd();$('lbtn').style.display='none';return true}
 function mkParty(){joinParty(Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join(''),true)}
 function lobbyUpd(){if(state!=='menu')return;const ps=NET.r.peers().filter(p=>p.kind==='viewer');$('lmsg').innerHTML='パーティコード: <b style="font-size:40px;letter-spacing:6px">'+NET.code.toUpperCase()+'</b><br>友達にこのコードを伝えてください（最大を4人）';
 $('lmem').innerHTML='メンバー '+ps.length+'/4'+ps.map(p=>'<div>'+(p.isMe?'★ あなた':'フレンド')+' '+esc(p.presence.nm||'')+(p.presence.hs?' (ホスト)':'')+'</div>').join('');
@@ -278,10 +333,10 @@ const h=ps.find(p=>!p.isMe&&p.presence.go);if(!NET.host&&h){NET.seed=h.presence.
 async function goParty(n){try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);return}if(ACCOUNT.banned||!NET.r)return;const ps=NET.r.peers().filter(p=>p.kind==='viewer');if(ps.length>4)return;if(ps.length>2)n=4;NET.seed=1+Math.floor(Math.random()*1e9);NET.on=1;NET.r.presence({go:{n,seed:NET.seed}});start(n)}
 function rmRemote(b){if(b.dead)return;b.dead=1;scene.remove(b.g);b.ms.forEach(m=>{const i=bmesh.indexOf(m);if(i>=0)bmesh.splice(i,1)})}
 function netTick(dt){if(!NET.on)return;nT-=dt;if(nT<=0){nT=.1;NET.r.presence({x:+P.p.x.toFixed(2),y:+P.p.y.toFixed(2),z:+P.p.z.toFixed(2),yw:+P.yaw.toFixed(2),hp:Math.ceil(P.hp),al:P.alive?(P.down?2:1):0,dn:P.down?Math.ceil(P.downTimer):0,rvTo:P.reviveTarget||null,rv:+(P.reviveT||0).toFixed(2),sh:lastShot,nm:NET.name})}
-const ps=NET.r.peers(),ids=new Set(ps.map(p=>p.peer));P.reviveReceived=0;for(const peer of ps){if(!peer.isMe&&peer.presence&&peer.presence.rvTo===NET.peerId)P.reviveReceived=Math.max(P.reviveReceived,Math.min(5,+peer.presence.rv||0))}if(P.down&&P.reviveReceived>=5)finishRevive();if(P.down&&!ps.some(peer=>!peer.isMe&&peer.presence&&peer.presence.al===1))die(true);for(const id in NET.rm){const b=NET.rm[id];if(!ids.has(id)&&!b.dead){rmRemote(b);msg('フレンドが退出しました')}}
+const ps=NET.r.peers(),ids=new Set(ps.map(p=>p.peer));const serverHost=ps.find(p=>p.presence&&p.presence.hs);if(serverHost){const amHost=!!serverHost.isMe;if(amHost!==NET.host){NET.host=amHost;if(NET.host)bots.filter(b=>b.team!==0&&!b.dead).forEach(b=>{b.remote=0})}}P.reviveReceived=0;for(const peer of ps){if(!peer.isMe&&peer.presence&&peer.presence.rvTo===NET.peerId)P.reviveReceived=Math.max(P.reviveReceived,Math.min(5,+peer.presence.rv||0))}if(P.down&&P.reviveReceived>=5)finishRevive();if(P.down&&!ps.some(peer=>!peer.isMe&&peer.presence&&peer.presence.al===1))die(true);for(const id in NET.rm){const b=NET.rm[id];if(!ids.has(id)&&!b.dead){rmRemote(b);msg('フレンドが退出しました')}}
 for(const p of ps){if(p.isMe)continue;const b=NET.rm[p.peer],s=p.presence;if(!b||b.dead||s.x===undefined)continue;if(s.al===0){rmRemote(b);msg('フレンドが脱落した！');continue}
 const k=Math.min(1,dt*10);b.p.x+=(s.x-b.p.x)*k;b.p.y+=(s.y-b.p.y)*k;b.p.z+=(s.z-b.p.z)*k;b.g.rotation.y=s.yw;b.g.rotation.z=s.al===2?Math.PI/2:0;b.down=s.al===2;b.hp=s.hp;
-if(s.sh&&s.sh.i!==b.si){b.si=s.sh.i;tracer(V(...s.sh.a),V(...s.sh.b),0x66ccff);snd(.15)}}}
+if(s.sh&&s.sh.i!==b.si){b.si=s.sh.i;tracer(V(...s.sh.a),V(...s.sh.b),0x66ccff);snd(.15)}}syncGameWorld(dt);}
 const sctx=$('snd').getContext('2d'),snds=[];
 function addSnd(p,type){const d=Math.hypot(p.x-P.p.x,p.z-P.p.z);if(d>(type==='gun'?70:25)||d<1)return;snds.push({x:p.x,z:p.z,type,t0:T0,life:type==='gun'?2.5:1.6});if(type==='gun'&&d<120)snd(.25*(1-d/120))}
 function drawSnd(){const c=sctx,cx=60,Rr=44;c.clearRect(0,0,120,120);c.fillStyle='#0007';c.beginPath();c.arc(cx,cx,56,0,7);c.fill();c.strokeStyle='#fff6';c.lineWidth=2;c.beginPath();c.arc(cx,cx,Rr+6,0,7);c.stroke();
@@ -342,30 +397,60 @@ if(hits(P.p,P.crouch?1.1:1.8)){killPiece(grp.boxes[0]);P.mats+=10}snd(.1)}
 function mkBot(x,z,team,ally){const g=new T.Group(),c=ally?0x3377ff:[0xcc3333,0xcc7722,0x8833aa,0x229988,0xaaaa22][team%5];
 const M=(w,h,d,x,y,z,col)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(col));m.position.set(x,y,z);g.add(m);return m},head=M(.36,.36,.36,0,1.68,0,0xf0c8a0),parts=[M(.55,.7,.32,0,1.15,0,c),head,M(.2,.7,.2,-.14,.38,0,0x333a50),M(.2,.7,.2,.14,.38,0,0x333a50),M(.16,.6,.16,-.38,1.15,0,c),M(.16,.6,.16,.38,1.15,0,c),M(.42,.14,.42,0,1.9,0,c),M(.4,.5,.15,0,1.15,.24,0x553322),M(.06,.08,.5,.3,1.1,-.3,0x222222)];
 g.position.set(x,gY({x,z,y:2}),z);scene.add(g);
-const b={g,p:g.position,team,ally,hp:100,sh:Math.random()<.5?Math.round(R(25,60)):0,cd:R(0,1),th:0,tg:V(x,0,z),yaw:0,id:Math.random()*9,ms:parts,dead:0};
+const b={g,p:g.position,team,ally,hp:100,sh:Math.random()<.5?Math.round(R(25,60)):0,cd:R(0,1),th:0,tg:V(x,0,z),yaw:0,id:Math.random()*9,netId:++botIdCounter,ms:parts,dead:0};
 b.ms.forEach(m=>{m.castShadow=true;m.userData.bot=b;m.userData.head=m===head;bmesh.push(m)});bots.push(b);return b}
-function hitBot(b,d,pl,hd){if(b.dead||b.remote)return;let sd=0;if(b.sh>0){const a=Math.min(b.sh,d);b.sh-=a;d-=a;sd=a}const hd2=Math.min(d,Math.max(b.hp,0));b.hp-=d;if(pl===1&&(sd>0||hd2>0)){const q=b.dn||(b.dn={hp:0,sh:0,hd:0,t:.07});q.hp+=hd2;q.sh+=sd;if(hd)q.hd=1}if(b.hp<=0){b.dead=1;scene.remove(b.g);b.ms.forEach(m=>bmesh.splice(bmesh.indexOf(m),1));
-rnd(b.p.x,b.p.z,1);spawnItem(b.p.x+1,b.p.z,'mat',{n:50});if(pl===1){kills++;msg('撃破！ '+kills+'キル')}checkEnd()}}
+function hitBot(b,d,pl,hd){if(b.dead)return;if(b.remote){if(NET.on&&!NET.host&&NET.r&&b.netId)NET.r.send({type:'botHit',id:b.netId,damage:Math.min(200,Math.max(0,+d||0)),head:!!hd});return}let sd=0;if(b.sh>0){const a=Math.min(b.sh,d);b.sh-=a;d-=a;sd=a}const hd2=Math.min(d,Math.max(b.hp,0));b.hp-=d;if(pl===1&&(sd>0||hd2>0)){const q=b.dn||(b.dn={hp:0,sh:0,hd:0,t:.07});q.hp+=hd2;q.sh+=sd;if(hd)q.hd=1}if(b.hp<=0){b.dead=1;scene.remove(b.g);b.ms.forEach(m=>{const ix=bmesh.indexOf(m);if(ix>=0)bmesh.splice(ix,1)});rnd(b.p.x,b.p.z,1);spawnItem(b.p.x+1,b.p.z,'mat',{n:50});if(pl===1){kills++;msg('撃破！ '+kills+'キル')}if(NET.on&&NET.host&&b.lastHitBy&&NET.r)NET.r.send({type:'kill',target:b.lastHitBy});checkEnd()}}
 function blocked(a,b){rc.set(a,b.clone().sub(a).normalize());rc.far=a.distanceTo(b);return rc.intersectObjects(smesh).length>0}
 function updBot(b,dt){if(b.remote)return;b.cd-=dt;b.th-=dt;let tg=null,bd=60;
 if(P.alive&&!P.air&&b.team!==0){const d=b.p.distanceTo(P.p);if(d<bd){bd=d;tg={p:P.p,pl:1}}}
+if(NET.on&&NET.host&&NET.r&&b.team!==0){for(const peer of NET.r.peers()){const q=peer.presence;if(peer.isMe||!q||q.al<=0||!Number.isFinite(q.x)||!Number.isFinite(q.z))continue;const pos=V(q.x,Number.isFinite(q.y)?q.y:0,q.z),d=b.p.distanceTo(pos);if(d<bd){bd=d;tg={p:pos,pl:2,peer:peer.peer}}}}
 for(const o of bots){if(o===b||o.dead||o.team===b.team)continue;const d=b.p.distanceTo(o.p);if(d<bd){bd=d;tg={p:o.p,bot:o}}}
 let mx=0,mz=0,sp=4.5;const outS=Math.hypot(b.p.x-S.cx,b.p.z-S.cz)>S.r;
 if(outS){b.hp-=S.dps*dt*.5;if(b.hp<=0){hitBot(b,1,0)}const dx=S.cx-b.p.x,dz=S.cz-b.p.z,l=Math.hypot(dx,dz)||1;mx=dx/l;mz=dz/l;sp=6}
 else if(tg){const dx=tg.p.x-b.p.x,dz=tg.p.z-b.p.z;b.yaw=Math.atan2(-dx,-dz);if(bd>20){mx=dx/bd;mz=dz/bd}else if(bd<8){mx=-dx/bd;mz=-dz/bd}
 const st=Math.sin(T0*1.3+b.id)*.7;mx+=-dz/bd*st;mz+=dx/bd*st;
-if(b.cd<=0){b.cd=R(.5,1);if(b.team!==0)addSnd(b.p,'gun');const e=V(b.p.x,b.p.y+1.4,b.p.z);if(tg.pl){const tp=V(P.p.x,P.p.y+1.2,P.p.z);if(!blocked(e,tp)){tracer(e,tp,0xff8866);snd(.1);if(Math.random()<.4)hurt(R(6,12))}}else if(Math.random()<.4)hitBot(tg.bot,R(7,12),0)}}
+if(b.cd<=0){b.cd=R(.5,1);if(b.team!==0)addSnd(b.p,'gun');const e=V(b.p.x,b.p.y+1.4,b.p.z);if(tg.pl===1){const tp=V(P.p.x,P.p.y+1.2,P.p.z);if(!blocked(e,tp)){tracer(e,tp,0xff8866);snd(.1);if(Math.random()<.4)hurt(R(6,12))}}else if(tg.pl===2&&NET.r){const tp=V(tg.p.x,tg.p.y+1.2,tg.p.z);if(!blocked(e,tp)&&Math.random()<.4)NET.r.send({type:'playerDamage',target:tg.peer,damage:+R(6,12).toFixed(1)})}else if(Math.random()<.4&&tg.bot)hitBot(tg.bot,R(7,12),0)}}
 else{if(b.ally&&P.alive&&b.p.distanceTo(P.p)>8)b.tg.copy(P.p);else if(b.th<=0||b.p.distanceTo(b.tg)<2){b.th=R(4,9);b.tg.set(cl(b.p.x+R(-50,50),-240,240),0,cl(b.p.z+R(-50,50),-240,240))}
 const dx=b.tg.x-b.p.x,dz=b.tg.z-b.p.z,l=Math.hypot(dx,dz);if(l>2){mx=dx/l;mz=dz/l;b.yaw=Math.atan2(-dx,-dz)}}
 stp(b.p,mx*sp*dt,mz*sp*dt,1.8);const g=gY(b.p);b.p.y+=cl(g-b.p.y,-12*dt,12*dt);b.g.rotation.y=b.yaw;if((mx||mz)&&b.team!==0){b.stp=(b.stp||0)-dt;if(b.stp<=0){b.stp=.5;addSnd(b.p,'step')}}}
 // ---- storm
 const S={cx:0,cz:0,r:250,from:250,to:150,st:'wait',t:0,i:0,dps:.6,ncx:0,ncz:0,ocx:0,ocz:0};
 const PH=[[40,40,150,.6],[40,30,90,1],[30,30,45,2],[30,25,20,4],[20,20,0,8]],sw=new T.Mesh(new T.CylinderGeometry(1,1,300,48,1,true),new T.MeshBasicMaterial({color:0x9922ff,transparent:true,opacity:.25,side:T.DoubleSide,depthWrite:false}));sw.position.y=100;scene.add(sw);
-function updStorm(dt){const ph=PH[Math.min(S.i,4)];S.t+=dt;if(S.st==='wait'){if(S.t>=ph[0]){S.st='shrink';S.t=0;S.from=S.r;S.to=ph[2];S.ocx=S.cx;S.ocz=S.cz;const m=Math.max(0,S.from-S.to),a=SR(0,6.28),d=SR(0,m*.7);S.ncx=S.ocx+Math.cos(a)*d;S.ncz=S.ocz+Math.sin(a)*d;S.dps=ph[3];msg('ストームが縮小中！')}}
+let remoteStormT=0;
+function updStorm(dt){if(NET.on&&!NET.host){sw.scale.set(S.r+.01,1,S.r+.01);sw.position.x=S.cx;sw.position.z=S.cz;if(P.alive&&Math.hypot(P.p.x-S.cx,P.p.z-S.cz)>S.r){hurt(S.dps*dt);$('sv').style.opacity=.6}else $('sv').style.opacity=0;return}const ph=PH[Math.min(S.i,4)];S.t+=dt;if(S.st==='wait'){if(S.t>=ph[0]){S.st='shrink';S.t=0;S.from=S.r;S.to=ph[2];S.ocx=S.cx;S.ocz=S.cz;const m=Math.max(0,S.from-S.to),a=SR(0,6.28),d=SR(0,m*.7);S.ncx=S.ocx+Math.cos(a)*d;S.ncz=S.ocz+Math.sin(a)*d;S.dps=ph[3];msg('ストームが縮小中！')}}
 else{const k=cl(S.t/ph[1],0,1);S.r=S.from+(S.to-S.from)*k;S.cx=S.ocx+(S.ncx-S.ocx)*k;S.cz=S.ocz+(S.ncz-S.ocz)*k;if(k>=1){S.st='wait';S.t=0;S.i++}}
 sw.scale.set(S.r+.01,1,S.r+.01);sw.position.x=S.cx;sw.position.z=S.cz;
-if(P.alive&&Math.hypot(P.p.x-S.cx,P.p.z-S.cz)>S.r){hurt(S.dps*dt);$('sv').style.opacity=.6}else $('sv').style.opacity=0}
+if(P.alive&&Math.hypot(P.p.x-S.cx,P.p.z-S.cz)>S.r){hurt(S.dps*dt);$('sv').style.opacity=.6}else $('sv').style.opacity=0;if(NET.on&&NET.host&&NET.r){remoteStormT+=dt;if(remoteStormT>=.1){const elapsed=remoteStormT;remoteStormT=0;for(const peer of NET.r.peers()){const q=peer.presence;if(peer.isMe||!q||q.al<=0||!Number.isFinite(q.x)||!Number.isFinite(q.z))continue;if(Math.hypot(q.x-S.cx,q.z-S.cz)>S.r)NET.r.send({type:'playerDamage',target:peer.peer,damage:+(S.dps*elapsed).toFixed(2)})}}}}
 // ---- interact
+function applyBotSnapshot(payload){
+  if(NET.host||!Array.isArray(payload.bots))return;
+  for(const row of payload.bots){
+    if(!Array.isArray(row)||row.length<9)continue;
+    const id=Number(row[0]),team=Number(row[1]),x=Number(row[2]),y=Number(row[3]),z=Number(row[4]),yaw=Number(row[5]),hp=Number(row[6]),sh=Number(row[7]),dead=Number(row[8])===1;
+    if(!Number.isInteger(id)||![team,x,y,z,yaw,hp,sh].every(Number.isFinite))continue;
+    let bot=NET.botMap[id];
+    if(dead){if(bot&&!bot.dead)rmRemote(bot);continue}
+    if(!bot){bot=mkBot(x,z,team,0);bot.netId=id;bot.remote=1;NET.botMap[id]=bot}
+    if(bot.dead)continue;
+    const k=.65;bot.p.x+=(x-bot.p.x)*k;bot.p.y+=(y-bot.p.y)*k;bot.p.z+=(z-bot.p.z)*k;bot.g.rotation.y=yaw;bot.hp=hp;bot.sh=sh;
+  }
+}
+function receiveGameMessage(payload,from){
+  if(!payload||typeof payload!=='object')return;
+  if(payload.type==='bots'){applyBotSnapshot(payload);if(payload.storm&&!NET.host)Object.assign(S,payload.storm)}
+  else if(payload.type==='botHit'&&NET.host){const bot=bots.find(q=>q.netId===Number(payload.id)&&q.team!==0&&!q.dead);if(bot){bot.lastHitBy=from;hitBot(bot,Math.min(200,Math.max(0,Number(payload.damage)||0)),0,!!payload.head)}}
+  else if(payload.type==='playerDamage'&&payload.target===NET.peerId)hurt(Math.min(100,Math.max(0,Number(payload.damage)||0)));
+  else if(payload.type==='drop'&&!NET.host&&state==='play'){const x=Number(payload.x),z=Number(payload.z),y=Number(payload.y);if([x,z,y].every(Number.isFinite)&&typeof payload.kind==='string')spawnItem(x,z,payload.kind,payload.item||{},y)}
+  else if(payload.type==='kill'&&payload.target===NET.peerId){kills++;msg('撃破！ '+kills+'キル')}
+  else if(payload.type==='matchEnd'){NET.matchEnded=true;if(state==='play'||state==='over')over(payload.win?1:0)}
+}
+function syncGameWorld(dt){
+  if(!NET.on||!NET.host||!NET.r||NET.matchEnded)return;
+  NET.botSyncT-=dt;if(NET.botSyncT>0)return;NET.botSyncT=.1;
+  const list=bots.filter(b=>b.team!==0).map(b=>[b.netId,b.team,+b.p.x.toFixed(1),+b.p.y.toFixed(1),+b.p.z.toFixed(1),+b.g.rotation.y.toFixed(2),Math.ceil(b.hp),Math.ceil(b.sh),b.dead?1:0]);
+  NET.r.send({type:'bots',bots:list,storm:{cx:S.cx,cz:S.cz,r:S.r,dps:S.dps,st:S.st,t:S.t,i:S.i}});
+}
+
 function nearest(){let b=null,bd=3.4;for(const it of items){const d=it.g.position.distanceTo(P.p);if(d<bd){bd=d;b=it}}return b}
 function iname(it){return it.k==='w'?RA[it.o.r].n+' '+W[it.o.t].n:it.k==='ammo'?W[it.o.t].n+'の弾薬':HL[it.k]?HL[it.k].n+(it.o.n>1?' x'+it.o.n:''):it.k==='mat'?'建築素材 x'+it.o.n:'宝箱'}
 function drop(it){items.splice(items.indexOf(it),1);flying.push({g:it.g,s:it.g.position.clone(),t:0});beep(it.k==='w'?RA[it.o.r].m*200+500:600)}
@@ -374,15 +459,15 @@ if(it.k==='w'){const c=P.w[o.t];if(!c||o.r>c.r){if(!c){if(P.order.length>=5){con
 else if(it.k==='ammo')P.ammo[o.t]+=o.n;else if(HL[it.k]){const h=HL[it.k],want=o.n||1;if(P.heal[it.k]>=h.max){msg(h.n+'はこれ以上持てません (最大'+h.max+')');return}if(!P.order.includes(it.k)){if(P.order.length>=5){msg('インベントリがいっぱいです');return}P.order.push(it.k)}const n=Math.min(want,h.max-P.heal[it.k]);P.heal[it.k]+=n;if(n<want){it.o.n=want-n;msg(h.n+' x'+n+' を入手 (満杯)');beep(600);return}msg(h.n+' x'+n+' を入手')}else P.mats+=o.n;drop(it);return}
 rc.set(cam.position,cam.getWorldDirection(fw));rc.far=5;const f=rc.intersectObjects(smesh)[0];if(f){const b=f.object.userData.b;if(b&&b.max&&P.mats>=10){const l=b.grp?b.grp.boxes:[b];if(l.some(q=>q.hp<q.max)){l.forEach(q=>q.hp=q.max);P.mats-=10;msg('修理した')}}}}
 // ---- game flow
-function checkEnd(){enemies=bots.filter(b=>!b.dead&&b.team!==0).length;if(state==='play'&&P.alive&&!P.down&&enemies===0)over(1)}
+function finishMatch(win){if(NET.on&&NET.host){if(NET.matchEnded)return;NET.matchEnded=true;if(NET.r)NET.r.send({type:'matchEnd',win:!!win})}over(!!win)}function checkEnd(){enemies=bots.filter(b=>!b.dead&&b.team!==0).length;if(NET.on&&!NET.host)return;if(state!=='play'||NET.matchEnded)return;const peers=NET.on&&NET.r?NET.r.peers():[];const squadAlive=(P.alive&&!P.down)||peers.some(p=>!p.isMe&&p.presence&&p.presence.al>0);if(enemies===0&&squadAlive)finishMatch(true)}
 function die(finalOut=false){if(!finalOut&&NET.on&&teamSize>1&&NET.r&&NET.r.peers().some(p=>!p.isMe&&p.presence&&p.presence.al===1)){P.down=1;P.downTimer=30;P.reviveT=0;P.hp=0;P.use=0;P.rl=0;P.reviveTarget='';NET.r.presence({al:2,hp:0,dn:30,rvTo:null,rv:0});msg('ダウン！ 味方の蘇生を待とう');return}P.down=0;P.alive=0;if(NET.on)NET.r.presence({al:0,hp:0,dn:0,rvTo:null,rv:0});over(0)}
 function finishRevive(){if(!P.down||!P.alive)return;P.down=0;P.downTimer=0;P.hp=40;P.sh=0;P.reviveT=0;P.reviveTarget='';if(NET.on)NET.r.presence({al:1,hp:40,dn:0,rvTo:null,rv:0});msg('蘇生成功！ HP40で復活！')}
 function nearestDownedFriend(){if(!NET.on)return null;let best=null,dist=4.6;for(const id in NET.rm){const b=NET.rm[id];if(!b||b.dead||!b.down)continue;const d=P.p.distanceTo(b.p);if(d<dist){dist=d;best={id,b,dist:d}}}return best}
 function updateRevive(dt){if(!NET.on||!NET.r||!P.alive||P.down)return;const target=keys.KeyF?nearestDownedFriend():null;if(target){if(P.reviveTarget!==target.id){P.reviveTarget=target.id;P.reviveT=0}P.reviveT=Math.min(5,P.reviveT+dt);NET.r.presence({rvTo:target.id,rv:+P.reviveT.toFixed(2)});$('msg').textContent='蘇生中 '+Math.floor(P.reviveT/5*100)+'%（Fキー長押し）'}else if(P.reviveTarget){P.reviveTarget='';P.reviveT=0;NET.r.presence({rvTo:null,rv:0})}}
 function over(w){state='over';document.exitPointerLock&&document.exitPointerLock();const e=$('end');e.style.display='flex';
 const rank=bots.filter(b=>!b.dead).length+(P.alive?1:0);e.style.background=w?'radial-gradient(circle,#7a5400dd,#000e)':'#000c';e.innerHTML=w?'<div class="vic"><div class="v1">#1</div><h1>VICTORY ROYALE</h1><div class="v2">ビクトリーロイヤル！ 1位</div><div>キル数: '+kills+' / 生存時間: '+Math.floor(T0/60)+'分'+Math.floor(T0%60)+'秒</div></div>':'<h1 style="color:#f66">ELIMINATED</h1><div>順位: '+(rank+(P.alive?0:1))+' 位 / '+kills+' キル</div>';e.innerHTML+='<button onclick="location.reload()">もう一度</button>'}
-async function start(n){if(ACCOUNT.banned)return;try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);else msg('サーバーに接続できないためゲームを開始できません。');return}if(ACCOUNT.banned)return;AC.resume();teamSize=n;$('menu').style.display='none';$('lobby').style.display='none';const rr=Math.random;if(NET.seed){Math.random=mb(NET.seed);srng=mb(NET.seed^0x9e3779b9)}buildWorld();Math.random=rr;total=48;const allies=n-1,en=total-1-allies;
-const fr=NET.on?NET.r.peers().filter(p=>!p.isMe&&p.kind==='viewer'):[];for(let i=0;i<allies-fr.length;i++)mkBot(R(-30,30),R(-30,30),0,1);fr.forEach(p=>{const b=mkBot(p.presence.x||0,p.presence.z||0,0,1);b.remote=1;NET.rm[p.peer]=b});for(let i=0;i<en;i++){let x,z;do{x=R(-220,220);z=R(-220,220)}while(Math.hypot(x,z)<40);mkBot(x,z,1+Math.floor(i/n),0)}
+async function start(n){if(ACCOUNT.banned)return;try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);else msg('サーバーに接続できないためゲームを開始できません。');return}if(ACCOUNT.banned)return;AC.resume();teamSize=n;NET.botMap={};NET.botSyncT=0;NET.matchEnded=false;botIdCounter=0;$('menu').style.display='none';$('lobby').style.display='none';const rr=Math.random;if(NET.seed){Math.random=mb(NET.seed);srng=mb(NET.seed^0x9e3779b9)}buildWorld();Math.random=rr;total=48;const allies=n-1,en=total-1-allies;
+const fr=NET.on?NET.r.peers().filter(p=>!p.isMe&&p.kind==='viewer'):[];for(let i=0;i<allies-fr.length;i++)mkBot(R(-30,30),R(-30,30),0,1);fr.forEach(p=>{const b=mkBot(p.presence.x||0,p.presence.z||0,0,1);b.remote=1;NET.rm[p.peer]=b});if(!NET.on||NET.host){for(let i=0;i<en;i++){let x,z;do{x=R(-220,220);z=R(-220,220)}while(Math.hypot(x,z)<40);mkBot(x,z,1+Math.floor(i/n),0)}}
 P.p.set(SR(-120,120)+R(-4,4),H(0,0)+130,SR(-80,120)+R(-4,4));bots.filter(b=>b.ally&&!b.remote).forEach(b=>b.p.set(P.p.x,0,P.p.z));
 state='play';checkEnd();ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();msg('降下中！ WASDで着地点を調整');last=performance.now();loop()}
 // ---- input
@@ -442,6 +527,7 @@ for(let i=flying.length-1;i>=0;i--){const f=flying[i];f.t+=dt;const q=Math.min(1
 for(let i=lids.length-1;i>=0;i--){const a=lids[i];a.t+=dt;a.lid.rotation.x=-1.9*Math.min(1,a.t/.4);if(a.t>.4)lids.splice(i,1)}
 if(state==='play')hud();ren.render(scene,cam)}
 
+ensureAccount().catch(error=>{if(error.code!=='ACCOUNT_BANNED'&&$('registerError'))$('registerError').textContent=error.message||'サーバーに接続できません。'});
 </script><script>
 let adminSessionToken='',adminOffset=0,adminHasMore=false,adminCommandBuffer='',adminCommandLastAt=0;
 function openAdminPanel(){const overlay=document.getElementById('adminOverlay');if(!overlay)return;overlay.style.display='flex';document.getElementById('adminLogin').style.display='block';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLoginError').textContent='';document.getElementById('adminPassword').value='';setTimeout(()=>document.getElementById('adminPassword').focus(),30)}
