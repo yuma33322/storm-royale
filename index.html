@@ -388,7 +388,7 @@ for(let i=flying.length-1;i>=0;i--){const f=flying[i];f.t+=dt;const q=Math.min(1
 for(let i=lids.length-1;i>=0;i--){const a=lids[i];a.t+=dt;a.lid.rotation.x=-1.9*Math.min(1,a.t/.4);if(a.t>.4)lids.splice(i,1)}
 if(state==='play')hud();ren.render(scene,cam)}
 
-<script>
+</script><script>
 let adminSessionToken='',adminOffset=0,adminHasMore=false,adminCommandBuffer='',adminCommandLastAt=0;
 function openAdminPanel(){const overlay=document.getElementById('adminOverlay');if(!overlay)return;overlay.style.display='flex';document.getElementById('adminLogin').style.display='block';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLoginError').textContent='';document.getElementById('adminPassword').value='';setTimeout(()=>document.getElementById('adminPassword').focus(),30)}
 async function closeAdminPanel(){const token=adminSessionToken;adminSessionToken='';if(token)fetch('/api/admin/logout',{method:'POST',headers:{'Authorization':'Bearer '+token}}).catch(()=>{});document.getElementById('adminOverlay').style.display='none'}
@@ -397,4 +397,4 @@ async function adminLoadUsers(offset){if(!adminSessionToken)return;adminOffset=M
 function adminSearchUsers(){adminLoadUsers(0)}
 document.getElementById('adminSearch').addEventListener('keydown',event=>{if(event.key==='Enter')adminSearchUsers()});
 document.addEventListener('keydown',event=>{if(state==='play')return;const target=event.target;if(target&&(target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.isContentEditable))return;const now=Date.now();if(now-adminCommandLastAt>3000)adminCommandBuffer='';adminCommandLastAt=now;if(!event.key||event.key.length!==1)return;adminCommandBuffer=(adminCommandBuffer+event.key.toLowerCase()).slice(-10);if(adminCommandBuffer==='stormadmin'){adminCommandBuffer='';event.preventDefault();event.stopPropagation();openAdminPanel()}},true);
-</script></script></body></html>
+</script></body></html>
