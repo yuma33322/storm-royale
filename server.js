@@ -406,6 +406,45 @@ async function handleApi(req, res, url) {
     if (method === 'GET' && route === '/api/me') {
       return json(res, 200, { user: publicUser(user) });
     }
+    if (method === 'GET' && route === '/api/progression') {
+      let rows = await dbRequest('sr_player_progress', {
+        query: q({ select: 'player_id,xp,level,coins,total_kills,matches_played,wins,current_streak,best_streak,updated_at', player_id: 'eq.' + user.id, limit: '1' })
+      });
+      if (!rows || !rows[0]) {
+        await dbRequest('sr_player_progress', {
+          method: 'POST',
+          body: { player_id: user.id },
+          prefer: 'resolution=ignore-duplicates,return=representation'
+        });
+        rows = await dbRequest('sr_player_progress', {
+          query: q({ select: 'player_id,xp,level,coins,total_kills,matches_played,wins,current_streak,best_streak,updated_at', player_id: 'eq.' + user.id, limit: '1' })
+        });
+      }
+      if (!rows || !rows[0]) throw new Error('プレイヤー成長データを取得できませんでした');
+      return json(res, 200, { profile: rows[0] });
+    }
+    if (method === 'POST' && route === '/api/progression/finish') {
+      const body = await readBody(req);
+      const matchId = String(body.matchId || '');
+      const kills = Number(body.kills);
+      const placement = Number(body.placement);
+      const won = body.won === true;
+      if (!/^[A-Za-z0-9_-]{8,80}$/.test(matchId)) return json(res, 400, { error: '試合IDが正しくありません。' });
+      if (!Number.isInteger(kills) || kills < 0 || kills > 47) return json(res, 400, { error: 'キル数が正しくありません。' });
+      if (!Number.isInteger(placement) || placement < 1 || placement > 48) return json(res, 400, { error: '順位が正しくありません。' });
+      if (won && placement !== 1) return json(res, 400, { error: '勝利時の順位が正しくありません。' });
+      const result = await dbRequest('rpc/sr_apply_match_result', {
+        method: 'POST',
+        body: {
+          p_player_id: user.id,
+          p_match_id: matchId,
+          p_kills: kills,
+          p_placement: placement,
+          p_won: won
+        }
+      });
+      return json(res, 200, result);
+    }
     if (method === 'GET' && route === '/api/friends') {
       await removeExpiredInvites();
       const [forward, backward, incomingRows, outgoingRows] = await Promise.all([
