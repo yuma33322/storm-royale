@@ -1459,7 +1459,7 @@ function receiveGameMessage(payload,from){
   }
   else if(payload.type==='buildPlaced'&&!NET.host&&from===hostPeerId()&&validBuildData(payload.piece)){
     const piece=payload.piece;
-    if(piece.id===buildPendingId){P.wood=Math.max(0,P.wood-BUILD_COST);buildPending=false;buildPendingId='';buildHudDirty=true;msg('建築完了！')}
+    if(piece.owner===NET.peerId){P.wood=Math.max(0,P.wood-BUILD_COST);buildPending=false;buildPendingId='';buildHudDirty=true;msg('建築完了！')}
     applyBuildPiece(piece);
   }
   else if(payload.type==='buildDenied'&&!NET.host&&from===hostPeerId()&&payload.target===NET.peerId){
