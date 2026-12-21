@@ -408,7 +408,7 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #cross.build-ok{border-color:#64f0a0!important}
 #cross.build-ng{border-color:#ff6666!important}
 @media(max-width:520px){#buildHud{bottom:84px;min-width:94vw;padding:8px 7px}#buildHud .build-part{font-size:10px;padding:7px 2px}}
-</style></head><body>
+.main-settings-button{width:100%;margin:12px 0 8px;padding:12px 14px;border:1px solid #466078;background:#182b3d;color:#eaf6ff;font-weight:800;cursor:pointer;border-radius:9px}.key-settings-overlay{position:fixed;inset:0;z-index:10000;background:#050b13ef;display:flex;align-items:center;justify-content:center;padding:18px}.key-settings-panel{width:min(760px,96vw);max-height:90vh;overflow:auto;background:#122235;border:1px solid #42627c;border-radius:16px;padding:22px;color:#eaf3fc}.key-settings-panel header,.key-settings-panel footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.key-settings-panel header{border-bottom:1px solid #31475a;padding-bottom:14px}.key-settings-panel h2{margin:5px 0;font-size:24px}.key-settings-panel p{color:#a9bdcf;font-size:13px;line-height:1.7}.key-settings-panel button{cursor:pointer;border:1px solid #45627b;background:#1b3449;color:#eaf3fc;border-radius:8px;padding:9px 13px;font-weight:700}.key-bind-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.key-bind-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#0c1a28;border:1px solid #263e52;border-radius:8px;font-size:13px}.key-bind-row button{min-width:96px;color:#8ed5ff}.key-bind-row button.waiting{background:#6a4c16;color:#fff1bd}#keyBindStatus{font-size:12px;color:#91c9e8}@media(max-width:600px){.key-bind-rows{grid-template-columns:1fr}}</style></head><body>
 <div id="hud">
 <div id="flash" class="o"></div><div id="sv" class="o"></div><div id="scope" class="o"></div>
 <div id="cross" class="o"></div>
@@ -464,12 +464,14 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
           <div><span>インベントリ</span><b>TAB</b></div>
           
         </div>
+        <button class="main-settings-button" onclick="openKeySettings()">⚙ 操作設定・キー割り当て</button>
         <div class="main-guide-tip"><b>TIP</b><span>武器や回復アイテムを集め、ストームの縮小に備えよう。</span></div>
       </aside>
     </div>
     <footer class="main-menu-footer"><span><i></i> STORM ROYALE ONLINE</span><span>BUILD YOUR STRATEGY. CLAIM THE VICTORY.</span><span>V 1.0</span></footer>
   </div>
 </div>
+<div id="keySettings" class="key-settings-overlay" style="display:none"><section class="key-settings-panel"><header><div><small>CONTROL SETTINGS</small><h2>操作・キー割り当て</h2></div><button onclick="closeKeySettings()">閉じる ✕</button></header><p>変更したい操作を選び、割り当てたいキーを押してください。設定はこの端末に保存されます。</p><div id="keyBindRows" class="key-bind-rows"></div><footer><button onclick="resetKeyBinds()">初期設定に戻す</button><span id="keyBindStatus">キーを選択して変更できます</span></footer></section></div>
 <div id="lobby" class="pn lobby-screen" style="display:none">
   <div class="lobby-shell">
     <header class="lobby-brand">
@@ -1158,7 +1160,7 @@ function hostPeerId(){if(!NET.r)return'';const p=NET.r.peers().find(q=>q.presenc
 function toggleBuildMode(){
 if(state!=='play'||!P.alive||P.down)return;
 buildMode=!buildMode;md=0;drag=0;ads=0;buildPending=false;buildPendingId='';buildPreviewData=null;buildPreviewClock=0;
-if(buildMode){buildRotation=((Math.round(P.yaw/(Math.PI/2))%4)+4)%4;msg('建築モード：ホイールでパーツ変更 / T回転 / 数字キーで持ち物切替')}
+if(buildMode){buildRotation=((Math.round(P.yaw/(Math.PI/2))%4)+4)%4;msg('建築モード：左クリックで壁 / R階段 / C床 / V屋根 / T回転')}
 else{if(buildPreviewMesh)buildPreviewMesh.visible=false;$('cross').classList.remove('build-ok','build-ng');msg('戦闘モードに戻りました')}
 buildHudDirty=true;
 }
@@ -1592,12 +1594,25 @@ async function start(n){if(ACCOUNT.banned)return;try{await ensureAccount()}catch
 const fr=NET.on?NET.r.peers().filter(p=>!p.isMe&&p.kind==='viewer'):[];for(let i=0;i<allies-fr.length;i++)mkBot(R(-30,30),R(-30,30),0,1);fr.forEach(p=>{const b=mkBot(p.presence.x||0,p.presence.z||0,0,1);b.remote=1;NET.rm[p.peer]=b});if(!NET.on||NET.host){for(let i=0;i<en;i++){let x,z;do{x=R(-220,220);z=R(-220,220)}while(Math.hypot(x,z)<40);mkBot(x,z,1+Math.floor(i/n),0)}}
 P.p.set(SR(-120,120)+R(-4,4),H(0,0)+130,SR(-80,120)+R(-4,4));bots.filter(b=>b.ally&&!b.remote).forEach(b=>b.p.set(P.p.x,0,P.p.z));
 state='play';checkEnd();ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();msg('降下中！ WASDで着地点を調整');last=performance.now();loop()}
+const DEFAULT_BINDINGS={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',aim:'KeyQ',shoot:'KeyE',reload:'KeyR',jump:'Space',sprint:'ShiftLeft',crouch:'ControlLeft',interact:'KeyF',inventory:'Tab',buildMode:'KeyZ',rotate:'KeyT',buildStair:'KeyR',buildFloor:'KeyC',buildRoof:'KeyV',slot1:'Digit1',slot2:'Digit2',slot3:'Digit3',slot4:'Digit4',slot5:'Digit5',slot6:'Digit6'};
+const BIND_LABELS={forward:'前進',back:'後退',left:'左移動',right:'右移動',aim:'照準',shoot:'射撃',reload:'リロード',jump:'ジャンプ',sprint:'ダッシュ',crouch:'しゃがむ',interact:'拾う・蘇生',inventory:'インベントリ',buildMode:'建築モード切替',rotate:'建築物を回転',buildStair:'建築：階段',buildFloor:'建築：床',buildRoof:'建築：屋根',slot1:'アイテムスロット 1',slot2:'アイテムスロット 2',slot3:'アイテムスロット 3',slot4:'アイテムスロット 4',slot5:'アイテムスロット 5',slot6:'アイテムスロット 6'};
+let KEY_BINDINGS={...DEFAULT_BINDINGS},waitingBind=null;
+try{const saved=JSON.parse(localStorage.getItem('stormRoyaleKeyBindings')||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(DEFAULT_BINDINGS))if(typeof saved[k]==='string'&&saved[k])KEY_BINDINGS[k]=saved[k]}catch(e){}
+function canonicalKey(code){for(const [action,bound] of Object.entries(KEY_BINDINGS))if(bound===code)return DEFAULT_BINDINGS[action];return code}
+function keyName(code){const names={Space:'SPACE',ShiftLeft:'左SHIFT',ShiftRight:'右SHIFT',ControlLeft:'左CTRL',ControlRight:'右CTRL',Tab:'TAB',Escape:'ESC'};if(names[code])return names[code];if(code.startsWith('Key'))return code.slice(3);if(code.startsWith('Digit'))return code.slice(5);return code}
+function renderKeyBindings(){const root=$('keyBindRows');if(!root)return;root.innerHTML=Object.keys(DEFAULT_BINDINGS).map(k=>'<div class="key-bind-row"><span>'+BIND_LABELS[k]+'</span><button data-bind="'+k+'" class="'+(waitingBind===k?'waiting':'')+'">'+(waitingBind===k?'キーを押してください':keyName(KEY_BINDINGS[k]))+'</button></div>').join('');root.querySelectorAll('[data-bind]').forEach(b=>b.addEventListener('click',()=>{waitingBind=b.dataset.bind;renderKeyBindings();$('keyBindStatus').textContent='割り当てたいキーを押してください（ESCでキャンセル）'}))}
+function openKeySettings(){waitingBind=null;renderKeyBindings();$('keySettings').style.display='flex';$('keyBindStatus').textContent='キーを選択して変更できます'}
+function closeKeySettings(){waitingBind=null;$('keySettings').style.display='none'}
+function resetKeyBinds(){KEY_BINDINGS={...DEFAULT_BINDINGS};localStorage.setItem('stormRoyaleKeyBindings',JSON.stringify(KEY_BINDINGS));waitingBind=null;renderKeyBindings();$('keyBindStatus').textContent='初期設定に戻しました'}
+function captureKeyBinding(e){if(!waitingBind)return;e.preventDefault();e.stopImmediatePropagation();if(e.code==='Escape'){waitingBind=null;renderKeyBindings();$('keyBindStatus').textContent='変更をキャンセルしました';return}const target=waitingBind,conflict=Object.keys(KEY_BINDINGS).find(k=>k!==target&&KEY_BINDINGS[k]===e.code&&!((k==='reload'&&target==='buildStair')||(k==='buildStair'&&target==='reload')));if(conflict){$('keyBindStatus').textContent='そのキーは「'+BIND_LABELS[conflict]+'」に割り当て済みです';return}KEY_BINDINGS[target]=e.code;localStorage.setItem('stormRoyaleKeyBindings',JSON.stringify(KEY_BINDINGS));waitingBind=null;renderKeyBindings();$('keyBindStatus').textContent=BIND_LABELS[target]+' を '+keyName(e.code)+' に設定しました'}
+document.addEventListener('keydown',captureKeyBinding,true);
+
 // ---- input
-addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(e.code))e.preventDefault();if(e.code==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
-const c=e.code;if(c==='KeyZ'&&!e.repeat){toggleBuildMode();e.preventDefault();return}
-if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='Escape')toggleBuildMode();else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);return}
+addEventListener('keydown',e=>{const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
+if(c==='KeyZ'&&!e.repeat){toggleBuildMode();e.preventDefault();return}
+if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat){setBuildType('stair');msg('建築パーツ：階段')}else if(c==='KeyC'&&!e.repeat){setBuildType('floor');msg('建築パーツ：床')}else if(c==='KeyV'&&!e.repeat){setBuildType('roof');msg('建築パーツ：屋根')}else if(c==='Escape')toggleBuildMode();else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);return}
 if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);else if(c==='KeyR')reload();else if(c==='KeyF'){if(!nearestDownedFriend())interact()}});
-addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='KeyF'&&P.reviveTarget){P.reviveTarget='';P.reviveT=0;if(NET.on&&NET.r)NET.r.presence({rvTo:null,rv:0})}});
+addEventListener('keyup',e=>{keys[canonicalKey(e.code)]=0;if(e.code==='KeyF'&&P.reviveTarget){P.reviveTarget='';P.reviveT=0;if(NET.on&&NET.r)NET.r.presence({rvTo:null,rv:0})}});
 addEventListener('wheel',e=>{
 if(state!=='play'||!buildMode)return;
 e.preventDefault();
