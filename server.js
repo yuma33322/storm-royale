@@ -73,6 +73,19 @@ function isOnline(id) {
 function publicUser(user) {
   return user ? { id: user.id, name: user.name, online: isOnline(user.id) } : null;
 }
+function cleanUsername(raw) {
+  return String(raw == null ? '' : raw).normalize('NFKC').trim().replace(/\s+/g, ' ');
+}
+function validUsername(name) {
+  const length = Array.from(name).length;
+  return length >= 4 && length <= 16 && /^[\p{L}\p{N} -]+$/u.test(name);
+}
+async function usernameTaken(name, exceptId) {
+  const params = { select: 'id', name: 'ilike.' + name, limit: '1' };
+  if (exceptId) params.id = 'neq.' + exceptId;
+  const rows = await dbRequest('sr_players', { query: q(params) });
+  return !!(rows && rows.length);
+}
 async function getBanRecord(playerId) {
   try {
     const rows = await dbRequest('sr_bans', {
@@ -173,7 +186,9 @@ async function handleApi(req, res, url) {
 
     if (method === 'POST' && route === '/api/register') {
       const body = await readBody(req);
-      const name = String(body.name || 'Player').trim().replace(/[<>]/g, '').slice(0, 16) || 'Player';
+      const name = cleanUsername(body.name);
+      if (!validUsername(name)) return json(res, 400, { error: 'ユーザー名は4〜16文字で入力してください。使用できるのは文字・数字・スペース・ハイフンです。' });
+      if (await usernameTaken(name)) return json(res, 409, { error: 'そのユーザー名は既に使われています。別の名前にしてください。' });
       let id;
       for (let attempt = 0; attempt < 5; attempt++) {
         id = 'SR-' + crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -301,6 +316,17 @@ async function handleApi(req, res, url) {
       error: user.banReason ? 'このアカウントは利用停止されています。理由：' + user.banReason : 'このアカウントは利用停止されています。'
     });
 
+    if (method === 'POST' && route === '/api/name') {
+      const body = await readBody(req);
+      const name = cleanUsername(body.name);
+      if (!validUsername(name)) return json(res, 400, { error: 'ユーザー名は4〜16文字で入力してください。使用できるのは文字・数字・スペース・ハイフンです。' });
+      if (await usernameTaken(name, user.id)) return json(res, 409, { error: 'そのユーザー名は既に使われています。別の名前にしてください。' });
+      const rows = await dbRequest('sr_players', {
+        method: 'PATCH', query: q({ id: 'eq.' + user.id }), body: { name }, prefer: 'return=representation'
+      });
+      const updated = rows && rows[0] ? rows[0] : { id: user.id, name };
+      return json(res, 200, { user: { id: updated.id, name: updated.name, online: isOnline(user.id) } });
+    }
     if (method === 'POST' && route === '/api/heartbeat') {
       onlineUsers.set(user.id, { expiresAt: Date.now() + ONLINE_TTL });
       return json(res, 200, { ok: true });
@@ -526,7 +552,7 @@ wss.on('connection', async (ws, req) => {
       if (!current) { current = new Map(); rooms.set(data.name, current); }
       if (current.size >= 8) return;
       room = data.name;
-      current.set(id, { ws, pres: {} });
+      current.set(id, { ws, pres: {}, lastBotHit: 0 });
       broadcast(room);
     } else if (data.t === 'pres' && room && data.patch && typeof data.patch === 'object' && !Array.isArray(data.patch)) {
       const current = rooms.get(room);
@@ -537,6 +563,28 @@ wss.on('connection', async (ws, req) => {
         else client.pres[key] = data.patch[key];
       }
       broadcast(room);
+    } else if (data.t === 'game' && room && data.payload && typeof data.payload === 'object' && !Array.isArray(data.payload)) {
+      const current = rooms.get(room);
+      const sender = current && current.get(id);
+      if (!sender) return;
+      const type = String(data.payload.type || '');
+      const hostOnly = ['bots', 'drop', 'matchEnd', 'playerDamage'];
+      if (hostOnly.includes(type) && !sender.pres.hs) return;
+      if (type === 'botHit') {
+        if (sender.pres.hs) return;
+        const damage = Number(data.payload.damage);
+        const botId = Number(data.payload.id);
+        if (!Number.isInteger(botId) || !Number.isFinite(damage) || damage <= 0 || damage > 200) return;
+        if (Date.now() - sender.lastBotHit < 35) return;
+        sender.lastBotHit = Date.now();
+      } else if (!hostOnly.includes(type)) return;
+      if (type === 'bots' && (!Array.isArray(data.payload.bots) || data.payload.bots.length > 60)) return;
+      if (type === 'matchEnd' && typeof data.payload.win !== 'boolean') return;
+      const packet = JSON.stringify({ t: 'game', from: id, payload: data.payload });
+      if (packet.length > 7800) return;
+      for (const [peerId, client] of current) {
+        if (peerId !== id && client.ws.readyState === 1) client.ws.send(packet);
+      }
     }
   });
 
