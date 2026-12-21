@@ -14,6 +14,7 @@ const ADMIN_SESSION_TTL = 30 * 60 * 1000;
 const ADMIN_LOGIN_WINDOW = 15 * 60 * 1000;
 const adminSessions = new Map();
 const adminLoginAttempts = new Map();
+const chatRateLimits = new Map();
 const rooms = new Map();
 const onlineUsers = new Map();
 let nextId = 1;
@@ -56,6 +57,7 @@ async function dbRequest(table, options = {}) {
     console.error('Supabase error:', response.status, data);
     const err = new Error(data && data.message ? data.message : 'データベースへの接続に失敗しました');
     err.status = response.status;
+    err.dbCode = data && data.code ? data.code : '';
     throw err;
   }
   return data;
@@ -70,13 +72,54 @@ function isOnline(id) {
 function publicUser(user) {
   return user ? { id: user.id, name: user.name, online: isOnline(user.id) } : null;
 }
+async function getBanRecord(playerId) {
+  try {
+    const rows = await dbRequest('sr_bans', {
+      query: q({ select: 'player_id,reason,banned_by,created_at', player_id: 'eq.' + playerId, limit: '1' })
+    });
+    return rows && rows[0] ? rows[0] : null;
+  } catch (err) {
+    // Keep existing game accounts working until the one-time sr_bans SQL migration is run.
+    if (err.dbCode === 'PGRST205' || err.status === 404) {
+      console.warn('sr_bans table is not ready; account ban checks are temporarily unavailable.');
+      return null;
+    }
+    throw err;
+  }
+}
+async function getBanRecords(playerIds) {
+  const ids = [...new Set(playerIds)].filter(Boolean);
+  if (!ids.length) return [];
+  try {
+    return await dbRequest('sr_bans', {
+      query: q({ select: 'player_id,reason,banned_by,created_at', player_id: 'in.(' + ids.join(',') + ')' })
+    });
+  } catch (err) {
+    if (err.dbCode === 'PGRST205' || err.status === 404) return [];
+    throw err;
+  }
+}
+async function isFriendPair(userId, friendId) {
+  if (!userId || !friendId || userId === friendId) return false;
+  const rows = await dbRequest('sr_friendships', {
+    query: q({ select: 'friend_id', user_id: 'eq.' + userId, friend_id: 'eq.' + friendId, limit: '1' })
+  });
+  return !!(rows && rows.length);
+}
+async function authUserByToken(token) {
+  if (!token) return null;
+  const hash = crypto.createHash('sha256').update(token).digest('hex');
+  const rows = await dbRequest('sr_players', {
+    query: q({ select: 'id,name,token_hash', token_hash: 'eq.' + hash, limit: '1' })
+  });
+  if (!rows || !rows[0]) return null;
+  const ban = await getBanRecord(rows[0].id);
+  return { ...rows[0], isBanned: !!ban, banReason: ban ? ban.reason : '' };
+}
 async function authUser(req) {
   const header = String(req.headers.authorization || '');
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return null;
-  const hash = crypto.createHash('sha256').update(token).digest('hex');
-  const rows = await dbRequest('sr_players', { query: q({ select: 'id,name,token_hash', token_hash: 'eq.' + hash, limit: '1' }) });
-  return rows && rows[0] ? rows[0] : null;
+  return authUserByToken(token);
 }
 function clientIp(req) {
   return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim().slice(0, 128);
@@ -181,19 +224,62 @@ async function handleApi(req, res, url) {
         const params = { select: 'id,name,created_at', order: 'created_at.desc', limit: '100', offset: String(offset) };
         if (term) params.or = '(id.ilike.*' + term + '*,name.ilike.*' + term + '*)';
         const rows = await dbRequest('sr_players', { query: q(params) });
-        const users = rows.map(player => ({
-          id: player.id,
-          name: player.name,
-          createdAt: player.created_at,
-          online: isOnline(player.id)
-        }));
+        const bans = await getBanRecords(rows.map(player => player.id));
+        const banById = Object.fromEntries(bans.map(ban => [ban.player_id, ban]));
+        const users = rows.map(player => {
+          const ban = banById[player.id];
+          return {
+            id: player.id,
+            name: player.name,
+            createdAt: player.created_at,
+            online: isOnline(player.id),
+            banned: !!ban,
+            banReason: ban ? ban.reason : ''
+          };
+        });
         return json(res, 200, { users, offset, hasMore: rows.length === 100 });
+      }
+      if (method === 'POST' && route === '/api/admin/ban') {
+        const body = await readBody(req);
+        const playerId = String(body.playerId || '').trim().toUpperCase();
+        const reason = String(body.reason || '').trim().replace(/[<>]/g, '').slice(0, 300);
+        if (!/^SR-[A-F0-9]{6}$/.test(playerId)) return json(res, 400, { error: 'プレイヤーIDが正しくありません。' });
+        const target = await dbRequest('sr_players', { query: q({ select: 'id', id: 'eq.' + playerId, limit: '1' }) });
+        if (!target.length) return json(res, 404, { error: 'プレイヤーが見つかりません。' });
+        await dbRequest('sr_bans', {
+          method: 'POST',
+          query: q({ on_conflict: 'player_id' }),
+          body: { player_id: playerId, reason, banned_by: 'ADMIN' },
+          prefer: 'resolution=merge-duplicates,return=representation'
+        });
+        onlineUsers.delete(playerId);
+        if (wss) {
+          for (const client of wss.clients) {
+            if (client.playerId === playerId) client.close(4403, 'Account banned');
+          }
+        }
+        return json(res, 200, { ok: true, playerId, banned: true });
+      }
+      if (method === 'POST' && route === '/api/admin/unban') {
+        const body = await readBody(req);
+        const playerId = String(body.playerId || '').trim().toUpperCase();
+        if (!/^SR-[A-F0-9]{6}$/.test(playerId)) return json(res, 400, { error: 'プレイヤーIDが正しくありません。' });
+        await dbRequest('sr_bans', {
+          method: 'DELETE',
+          query: q({ player_id: 'eq.' + playerId }),
+          prefer: 'return=minimal'
+        });
+        return json(res, 200, { ok: true, playerId, banned: false });
       }
       return json(res, 404, { error: '管理者APIが見つかりません。' });
     }
 
     const user = await authUser(req);
     if (!user) return json(res, 401, { error: 'プレイヤー認証が必要です。ページを再読み込みしてください。' });
+    if (user.isBanned) return json(res, 403, {
+      code: 'ACCOUNT_BANNED',
+      error: user.banReason ? 'このアカウントは利用停止されています。理由：' + user.banReason : 'このアカウントは利用停止されています。'
+    });
 
     if (method === 'POST' && route === '/api/heartbeat') {
       onlineUsers.set(user.id, { expiresAt: Date.now() + ONLINE_TTL });
@@ -220,6 +306,57 @@ async function handleApi(req, res, url) {
       const outgoing = outgoingRows.map(x => ({ id: x.id, to: x.to_id, toName: byId[x.to_id]?.name || 'Player' }));
       return json(res, 200, { friends, incoming, outgoing });
     }
+    if (method === 'GET' && route === '/api/chat') {
+      const targetId = String(url.searchParams.get('with') || '').trim().toUpperCase();
+      if (!/^SR-[A-F0-9]{6}$/.test(targetId)) return json(res, 400, { error: '相手のプレイヤーIDが正しくありません。' });
+      if (!await isFriendPair(user.id, targetId)) return json(res, 403, { error: 'フレンドとのみチャットできます。' });
+      const [messages, people] = await Promise.all([
+        dbRequest('sr_friend_messages', {
+          query: q({
+            select: 'id,from_id,to_id,message,created_at',
+            or: '(and(from_id.eq.' + user.id + ',to_id.eq.' + targetId + '),and(from_id.eq.' + targetId + ',to_id.eq.' + user.id + '))',
+            order: 'created_at.desc',
+            limit: '100'
+          })
+        }),
+        getPlayers([targetId])
+      ]);
+      return json(res, 200, {
+        peer: people[0] ? { id: people[0].id, name: people[0].name } : { id: targetId, name: 'Player' },
+        messages: messages.reverse().map(row => ({
+          id: row.id, fromId: row.from_id, toId: row.to_id,
+          message: row.message, createdAt: row.created_at,
+          mine: row.from_id === user.id
+        }))
+      });
+    }
+    if (method === 'POST' && route === '/api/chat') {
+      const body = await readBody(req);
+      const targetId = String(body.targetId || '').trim().toUpperCase();
+      const message = String(body.message || '').trim();
+      if (!/^SR-[A-F0-9]{6}$/.test(targetId)) return json(res, 400, { error: '相手のプレイヤーIDが正しくありません。' });
+      if (!message || message.length > 500) return json(res, 400, { error: 'メッセージは1〜500文字で入力してください。' });
+      if (!await isFriendPair(user.id, targetId)) return json(res, 403, { error: 'フレンドとのみチャットできます。' });
+      if (await getBanRecord(targetId)) return json(res, 403, { error: 'このフレンドは現在利用停止中です。' });
+      const now = Date.now();
+      const recent = (chatRateLimits.get(user.id) || []).filter(time => now - time < 5000);
+      if (recent.length >= 8) return json(res, 429, { error: '送信が速すぎます。少し待ってください。' });
+      recent.push(now);
+      chatRateLimits.set(user.id, recent);
+      const rows = await dbRequest('sr_friend_messages', {
+        method: 'POST',
+        body: { from_id: user.id, to_id: targetId, message }
+      });
+      const saved = rows && rows[0] ? rows[0] : null;
+      return json(res, 201, {
+        ok: true,
+        message: saved ? {
+          id: saved.id, fromId: saved.from_id, toId: saved.to_id,
+          message: saved.message, createdAt: saved.created_at, mine: true
+        } : null
+      });
+    }
+
     if (method === 'GET' && route === '/api/search') {
       const term = String(url.searchParams.get('q') || '').trim();
       if (term.length < 2) return json(res, 200, { results: [] });
@@ -332,7 +469,19 @@ function broadcast(name) {
   for (const [, client] of room) if (client.ws.readyState === 1) client.ws.send(msg);
 }
 
-wss.on('connection', ws => {
+wss.on('connection', async (ws, req) => {
+  let account;
+  try {
+    const wsUrl = new URL(req.url, 'http://localhost');
+    account = await authUserByToken(wsUrl.searchParams.get('token') || '');
+  } catch (err) {
+    console.error('WebSocket account check failed:', err.message);
+    ws.close(1011, 'Account check failed');
+    return;
+  }
+  if (!account) { ws.close(4401, 'Authentication required'); return; }
+  if (account.isBanned) { ws.close(4403, 'Account banned'); return; }
+  ws.playerId = account.id;
   const id = 'p' + (nextId++);
   let room = null;
   ws.send(JSON.stringify({ t: 'hello', id }));
