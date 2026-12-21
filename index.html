@@ -405,7 +405,10 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #buildHud .build-part small{display:block;font-size:9px;color:#91a6bb;font-weight:600}
 #buildHud .build-help{font-size:10px;color:#a6b9ca;line-height:1.5}
 #hud.building #ammo{display:none}
-#resources{left:50%;bottom:84px;z-index:5;transform:translateX(-50%);padding:3px 10px;border:1px solid #ffffff35;border-radius:5px;background:#07111dcc;color:#e7d5b4;font-size:11px;font-weight:800;letter-spacing:.3px;text-shadow:0 1px 3px #000;white-space:nowrap}\n#cross.build-ok{border-color:#64f0a0!important}
+#hud.building #slots{display:flex!important;visibility:visible!important}
+#hud.building #resources{display:block!important;visibility:visible!important}
+#resources{left:50%;bottom:84px;z-index:5;transform:translateX(-50%);padding:3px 10px;border:1px solid #ffffff35;border-radius:5px;background:#07111dcc;color:#e7d5b4;font-size:11px;font-weight:800;letter-spacing:.3px;text-shadow:0 1px 3px #000;white-space:nowrap}
+#cross.build-ok{border-color:#64f0a0!important}
 #cross.build-ng{border-color:#ff6666!important}
 @media(max-width:520px){#buildHud{bottom:116px;min-width:94vw;padding:8px 7px}#buildHud .build-part{font-size:10px;padding:7px 2px}}
 .main-settings-button{width:100%;margin:12px 0 8px;padding:12px 14px;border:1px solid #466078;background:#182b3d;color:#eaf6ff;font-weight:800;cursor:pointer;border-radius:9px}.key-settings-overlay{position:fixed;inset:0;z-index:10000;background:#050b13ef;display:flex;align-items:center;justify-content:center;padding:18px}.key-settings-panel{width:min(760px,96vw);max-height:90vh;overflow:auto;background:#122235;border:1px solid #42627c;border-radius:16px;padding:22px;color:#eaf3fc}.key-settings-panel header,.key-settings-panel footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.key-settings-panel header{border-bottom:1px solid #31475a;padding-bottom:14px}.key-settings-panel h2{margin:5px 0;font-size:24px}.key-settings-panel p{color:#a9bdcf;font-size:13px;line-height:1.7}.key-settings-panel button{cursor:pointer;border:1px solid #45627b;background:#1b3449;color:#eaf3fc;border-radius:8px;padding:9px 13px;font-weight:700}.key-bind-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.key-bind-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#0c1a28;border:1px solid #263e52;border-radius:8px;font-size:13px}.key-bind-row button{min-width:96px;color:#8ed5ff}.key-bind-row button.waiting{background:#6a4c16;color:#fff1bd}#keyBindStatus{font-size:12px;color:#91c9e8}@media(max-width:600px){.key-bind-rows{grid-template-columns:1fr}}</style></head><body>
@@ -1673,6 +1676,16 @@ function captureMouseBinding(e){if(!waitingMouseBind)return;e.preventDefault();e
 document.addEventListener('mousedown',captureMouseBinding,true);
 function captureKeyBinding(e){if(!waitingBind)return;e.preventDefault();e.stopImmediatePropagation();if(e.code==='Escape'){waitingBind=null;renderKeyBindings();$('keyBindStatus').textContent='変更をキャンセルしました';return}const target=waitingBind,conflict=Object.keys(KEY_BINDINGS).find(k=>k!==target&&KEY_BINDINGS[k]===e.code&&!((k==='reload'&&target==='buildStair')||(k==='buildStair'&&target==='reload')));if(conflict){$('keyBindStatus').textContent='そのキーは「'+BIND_LABELS[conflict]+'」に割り当て済みです';return}KEY_BINDINGS[target]=e.code;localStorage.setItem('stormRoyaleKeyBindings',JSON.stringify(KEY_BINDINGS));waitingBind=null;renderKeyBindings();$('keyBindStatus').textContent=BIND_LABELS[target]+' を '+keyName(e.code)+' に設定しました'}
 document.addEventListener('keydown',captureKeyBinding,true);
+document.addEventListener('keydown',e=>{
+if(waitingBind||waitingMouseBind||state!=='play'||!buildMode||P.down||e.repeat)return;
+const code=e.code||'',key=(e.key||'').toLowerCase();
+const floorPressed=code===KEY_BINDINGS.buildFloor||(KEY_BINDINGS.buildFloor==='KeyC'&&key==='c');
+const roofPressed=code===KEY_BINDINGS.buildRoof||(KEY_BINDINGS.buildRoof==='KeyV'&&key==='v');
+if(!floorPressed&&!roofPressed)return;
+e.preventDefault();
+e.stopImmediatePropagation();
+placeBuildType(floorPressed?'floor':'roof');
+},true);
 
 // ---- input
 addEventListener('keydown',e=>{if(state==='play'&&buildMode&&!P.down&&!e.repeat){const key=e.code||'';const k=e.key?e.key.toLowerCase():'';if(key===KEY_BINDINGS.buildFloor||(KEY_BINDINGS.buildFloor==='KeyC'&&k==='c')){e.preventDefault();placeBuildType('floor');return}if(key===KEY_BINDINGS.buildRoof||(KEY_BINDINGS.buildRoof==='KeyV'&&k==='v')){e.preventDefault();placeBuildType('roof');return}}const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
