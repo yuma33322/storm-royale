@@ -207,10 +207,23 @@ async function handleApi(req, res, url) {
         attempt.count++;
         return json(res, 401, { error: '管理者パスワードが違います。' });
       }
+      const playerHeader = String(req.headers.authorization || '');
+      const playerToken = playerHeader.startsWith('Bearer ') ? playerHeader.slice(7) : '';
+      const adminPlayer = await authUserByToken(playerToken);
+      if (!adminPlayer) {
+        return json(res, 401, { error: 'ゲームにログインした状態で管理者認証を行ってください。' });
+      }
+      if (adminPlayer.isBanned) {
+        return json(res, 403, { error: '利用停止中のアカウントでは管理者パネルを開けません。' });
+      }
       adminLoginAttempts.delete(ip);
       const token = crypto.randomBytes(32).toString('hex');
-      adminSessions.set(token, { createdAt: now, expiresAt: now + ADMIN_SESSION_TTL });
-      return json(res, 200, { token, expiresIn: ADMIN_SESSION_TTL });
+      adminSessions.set(token, {
+        createdAt: now,
+        expiresAt: now + ADMIN_SESSION_TTL,
+        playerId: adminPlayer.id
+      });
+      return json(res, 200, { token, expiresIn: ADMIN_SESSION_TTL, playerId: adminPlayer.id });
     }
 
     if (route.startsWith('/api/admin/')) {
@@ -248,6 +261,9 @@ async function handleApi(req, res, url) {
         const playerId = String(body.playerId || '').trim().toUpperCase();
         const reason = String(body.reason || '').trim().replace(/[<>]/g, '').slice(0, 300);
         if (!/^SR-[A-F0-9]{6}$/.test(playerId)) return json(res, 400, { error: 'プレイヤーIDが正しくありません。' });
+        if (admin.playerId && playerId === admin.playerId) {
+          return json(res, 403, { error: '管理者自身のアカウントはBANできません。' });
+        }
         const target = await dbRequest('sr_players', { query: q({ select: 'id', id: 'eq.' + playerId, limit: '1' }) });
         if (!target.length) return json(res, 404, { error: 'プレイヤーが見つかりません。' });
         await dbRequest('sr_bans', {
