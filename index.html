@@ -801,9 +801,9 @@ addBox(x,floorY-.25,z+d/2-frontDepth/2,stairW,.25,frontDepth,p.trim);
 addBox(x,floorY-.25,z-d/2+rearDepth/2,stairW,.25,rearDepth,p.trim);
 for(let i=0;i<steps;i++){
 const stepY=ground+i*rise,stepZ=stairStart-i*tread;
-addBox(x,stepY,stepZ,stairW,rise,tread+.04,p.trim);
+addBox(x,stepY,stepZ,stairW,rise,tread-.025,p.trim);
 }
-addBox(x,floorY-.25,stairEnd-tread*.8,stairW+.45,.25,1.15,p.trim);
+// The rear floor itself is the stair landing; avoid a second coplanar slab.
 // Simple upper walls with flat window panels (panels are visual only).
 addBox(x,floorY,z+d/2,w,secondH,t,p.wall);
 addBox(x,floorY,z-d/2,w,secondH,t,p.wall);
