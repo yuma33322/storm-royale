@@ -51,6 +51,25 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #adminOverlay .admin-online{color:#65e5aa;font-weight:700}
 #adminOverlay .admin-offline{color:#8998a9}
 #adminOverlay .admin-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px}
+
+#friendChatModal{display:none;z-index:40;background:#020814ef;padding:14px;box-sizing:border-box}
+#friendChatModal .chat-card{width:min(620px,96vw);height:min(720px,90vh);display:flex;flex-direction:column;background:#0c1726;border:1px solid #3f6687;border-radius:16px;box-shadow:0 22px 80px #000e;padding:18px;box-sizing:border-box;text-align:left;gap:10px}
+#friendChatModal .chat-head{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #ffffff20;padding-bottom:10px}
+#friendChatModal .chat-head h2{font-size:21px;margin:0}
+#friendChatModal .chat-sub{font-size:12px;color:#9bb2ca}
+#friendChatMessages{flex:1;min-height:120px;overflow:auto;background:#07111d;border:1px solid #2b435d;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:9px}
+#friendChatMessages .chat-line{max-width:86%;align-self:flex-start}
+#friendChatMessages .chat-line.mine{align-self:flex-end;text-align:right}
+#friendChatMessages .chat-meta{font-size:11px;color:#8da4bb;margin:0 4px 3px}
+#friendChatMessages .chat-bubble{display:inline-block;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;padding:9px 12px;border-radius:12px;background:#1b3048;color:#eef6ff}
+#friendChatMessages .chat-line.mine .chat-bubble{background:#145b8e}
+#friendChatModal .chat-compose{display:flex;gap:8px}
+#friendChatModal .chat-compose input{flex:1;min-width:0;font-size:16px;padding:11px;border-radius:8px;border:1px solid #49627e;background:#07111d;color:#fff}
+#friendChatModal .chat-compose button{font-size:14px;padding:9px 16px;margin:0}
+#friendChatStatus{min-height:18px;font-size:12px;color:#9bb2ca}
+#adminOverlay table{min-width:740px}
+#adminOverlay .admin-ban{background:#a83245}
+#adminOverlay .admin-unban{background:#287c60}
 </style></head><body>
 <div id="hud">
 <div id="flash" class="o"></div><div id="sv" class="o"></div><div id="scope" class="o"></div>
@@ -66,16 +85,23 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 <div><button onclick="start(1)">ソロ</button><button onclick="start(2)">デュオ</button><button onclick="start(4)">スクワッド</button><br><button onclick="$('menu').style.display='none';$('lobby').style.display='flex'" style="background:#fa3">フレンドと遊ぶ（オンライン）</button><button onclick="openFriends()" style="background:#263e59">フレンドリスト</button></div>
 <div style="font-size:14px;opacity:.85">WASD移動 / マウス視点 / Q=ADS(長押し) / E=射撃 / R=リロード / Space=ジャンプ / Shift=ダッシュ / Ctrl=しゃがむ<br>1=ツルハシ / 2〜6=拾った順に入る5つの枠（武器・回復） / Tab=インベントリ<br>B=建築モード切替 / Z壁 X床 C階段 V屋根 / 建築中はE or クリックで設置 / F=拾う・宝箱・修理<br>ツルハシで木や建物を壊して素材を集めよう</div></div>
 <div id="lobby" class="pn" style="display:none"><h1 style="font-size:36px">フレンドと遊ぶ</h1><div id="lmsg">パーティを作るか、友達のコードを入力して参加します</div><div id="lbtn"><button onclick="mkParty()">パーティを作る</button><br><input id="jc" maxlength="4" placeholder="コード4文字" style="font-size:20px;padding:10px;width:130px;text-transform:uppercase"><button onclick="joinParty($('jc').value)">参加</button></div><div id="lmem"></div><div id="lgo"></div><button onclick="openFriends()" style="background:#263e59">フレンドリスト・招待</button><button onclick="$('lobby').style.display='none';$('menu').style.display='flex'" style="background:#666">戻る</button></div>
-<div id="friends" class="pn" style="display:none"><div class="friend-panel"><h1>フレンド</h1><div class="sub">プレイヤーを検索してフレンド申請。オンラインのフレンドをパーティに招待できます。</div><div class="myid">あなたのプレイヤーID：<b id="myPlayerId">登録中...</b> <button onclick="copyPlayerId()" style="font-size:13px;padding:6px 10px">IDをコピー</button></div><div id="friendStatus" class="sub">アカウント接続中...</div><div class="friend-section"><h2>プレイヤー検索</h2><input id="friendQuery" placeholder="プレイヤーIDまたは名前" maxlength="32" style="width:min(420px,70%)"><button onclick="searchPlayers()">検索</button><div id="friendSearchResults"></div></div><div class="friend-section"><h2>届いたフレンド申請</h2><div id="friendRequests"></div></div><div class="friend-section"><h2>フレンドリスト</h2><div id="friendList"></div></div><div class="friend-section"><h2>パーティ招待</h2><div id="partyInvites"></div></div><div style="text-align:center;margin-top:18px"><button onclick="refreshFriends()">更新</button><button onclick="closeFriends()" style="background:#526174">戻る</button></div></div></div><div id="adminOverlay" class="pn" role="dialog" aria-modal="true" aria-label="管理者パネル">
+<div id="friends" class="pn" style="display:none"><div class="friend-panel"><h1>フレンド</h1><div class="sub">プレイヤーを検索してフレンド申請。オンラインのフレンドをパーティに招待できます。</div><div class="myid">あなたのプレイヤーID：<b id="myPlayerId">登録中...</b> <button onclick="copyPlayerId()" style="font-size:13px;padding:6px 10px">IDをコピー</button></div><div id="friendStatus" class="sub">アカウント接続中...</div><div class="friend-section"><h2>プレイヤー検索</h2><input id="friendQuery" placeholder="プレイヤーIDまたは名前" maxlength="32" style="width:min(420px,70%)"><button onclick="searchPlayers()">検索</button><div id="friendSearchResults"></div></div><div class="friend-section"><h2>届いたフレンド申請</h2><div id="friendRequests"></div></div><div class="friend-section"><h2>フレンドリスト</h2><div id="friendList"></div></div><div class="friend-section"><h2>パーティ招待</h2><div id="partyInvites"></div></div><div style="text-align:center;margin-top:18px"><button onclick="refreshFriends()">更新</button><button onclick="closeFriends()" style="background:#526174">戻る</button></div></div></div><div id="friendChatModal" class="pn" role="dialog" aria-modal="true" aria-label="フレンドチャット">
+  <div class="chat-card">
+    <div class="chat-head"><div><h2 id="friendChatTitle">フレンドチャット</h2><div class="chat-sub">フレンド同士の個別メッセージ</div></div><button onclick="closeFriendChat()" style="background:#526174">閉じる</button></div>
+    <div id="friendChatStatus"></div>
+    <div id="friendChatMessages"></div>
+    <div class="chat-compose"><input id="friendChatInput" type="text" maxlength="500" placeholder="メッセージを入力..." autocomplete="off"><button onclick="sendFriendChat()">送信</button></div>
+  </div>
+</div><div id="adminOverlay" class="pn" role="dialog" aria-modal="true" aria-label="管理者パネル">
 <div class="admin-card">
 <div class="admin-head"><div><h1>STORM ROYALE ADMIN</h1><div class="admin-muted">管理者専用 · 登録プレイヤー管理</div></div><button onclick="closeAdminPanel()" style="background:#526174">閉じる</button></div>
 <div id="adminLogin" class="admin-login"><h2>管理者認証</h2><div class="admin-muted">管理者パスワードを入力してください。</div><input id="adminPassword" type="password" autocomplete="current-password" placeholder="管理者パスワード"><div id="adminLoginError" class="admin-error"></div><button onclick="adminLogin()" style="width:100%">ログイン</button><div class="admin-muted" style="margin-top:12px">隠しコマンドだけでは開けません。サーバー認証が必要です。</div></div>
-<div id="adminDashboard" style="display:none"><div class="admin-tools"><input id="adminSearch" maxlength="64" placeholder="ユーザー名またはプレイヤーIDで検索"><button onclick="adminSearchUsers()">検索</button><button onclick="adminLoadUsers(0)">一覧を更新</button></div><div id="adminSummary" class="admin-stat">ユーザー情報を読み込み中...</div><div class="admin-table-wrap"><table><thead><tr><th>ユーザー名</th><th>プレイヤーID</th><th>登録日時</th><th>状態</th></tr></thead><tbody id="adminUsers"><tr><td colspan="4">読み込み中...</td></tr></tbody></table></div><div class="admin-pager"><button id="adminPrev" onclick="adminLoadUsers(Math.max(0,adminOffset-100))" disabled>前へ</button><span id="adminPageLabel">1ページ目</span><button id="adminNext" onclick="adminLoadUsers(adminOffset+100)" disabled>次へ</button></div><div class="admin-muted" style="margin-top:12px">登録情報の閲覧と検索ができます。パスワードや認証トークンは表示しません。</div></div>
+<div id="adminDashboard" style="display:none"><div class="admin-tools"><input id="adminSearch" maxlength="64" placeholder="ユーザー名またはプレイヤーIDで検索"><button onclick="adminSearchUsers()">検索</button><button onclick="adminLoadUsers(0)">一覧を更新</button></div><div id="adminSummary" class="admin-stat">ユーザー情報を読み込み中...</div><div class="admin-table-wrap"><table><thead><tr><th>ユーザー名</th><th>プレイヤーID</th><th>登録日時</th><th>状態</th><th>アカウント操作</th></tr></thead><tbody id="adminUsers"><tr><td colspan="5">読み込み中...</td></tr></tbody></table></div><div class="admin-pager"><button id="adminPrev" onclick="adminLoadUsers(Math.max(0,adminOffset-100))" disabled>前へ</button><span id="adminPageLabel">1ページ目</span><button id="adminNext" onclick="adminLoadUsers(adminOffset+100)" disabled>次へ</button></div><div class="admin-muted" style="margin-top:12px">登録情報の閲覧と検索ができます。パスワードや認証トークンは表示しません。</div></div>
 </div></div><div id="end" class="pn" style="display:none"></div>
 <script>
 /* 自前サーバー用: Claudeのページ以外で動くときは、WebSocketで部屋の通信を行う */
 if(typeof claude==='undefined'){window.claude={use:async n=>{if(n!=='room')return null;return{join:name=>new Promise((res,rej)=>{
-const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);let me=null,peers=[],hs=[],mine={},done=false;
+const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?token='+encodeURIComponent(ACCOUNT.token));let me=null,peers=[],hs=[],mine={},done=false;
 const room={name,get peerId(){return me},presence:p=>{for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}const o=peers.find(x=>x.isMe);if(o)o.presence=Object.assign({},mine);if(ws.readyState===1)ws.send(JSON.stringify({t:'pres',patch:p}));return Promise.resolve()},
 peers:()=>peers,onPeers:h=>{hs.push(h);return()=>{hs=hs.filter(x=>x!==h)}},connected:()=>ws.readyState===1,leave:async()=>ws.close()};
 ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.t==='hello'){me=d.id;ws.send(JSON.stringify({t:'join',name}))}
@@ -191,8 +217,8 @@ const ACCOUNT={id:'',token:'',user:null,ready:null};
 function saveAccount(){try{localStorage.setItem('stormRoyaleAccount',JSON.stringify({id:ACCOUNT.id,token:ACCOUNT.token}))}catch(e){}}
 function readAccount(){try{const a=JSON.parse(localStorage.getItem('stormRoyaleAccount')||'null');if(a&&a.id&&a.token){ACCOUNT.id=a.id;ACCOUNT.token=a.token}}catch(e){}}
 function accountHeaders(){return {'Content-Type':'application/json','Authorization':'Bearer '+ACCOUNT.token}}
-async function apiCall(path,body,method){const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:accountHeaders(),body:body?JSON.stringify(body):undefined,cache:'no-store'});const d=await r.json().catch(()=>({error:'サーバー応答を読み取れません'}));if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d}
-async function ensureAccount(){if(ACCOUNT.ready)return ACCOUNT.ready;ACCOUNT.ready=(async()=>{readAccount();if(ACCOUNT.token){try{const d=await apiCall('/api/me');ACCOUNT.user=d.user;ACCOUNT.id=d.user.id;NET.name=d.user.name;return d.user}catch(e){ACCOUNT.id='';ACCOUNT.token=''}}const d=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:NET.name})});const a=await d.json();if(!d.ok)throw new Error(a.error||'アカウント登録に失敗しました');ACCOUNT.id=a.id;ACCOUNT.token=a.token;ACCOUNT.user={id:a.id,name:a.name};NET.name=a.name;saveAccount();return ACCOUNT.user})();try{return await ACCOUNT.ready}catch(e){ACCOUNT.ready=null;throw e}}
+async function apiCall(path,body,method){const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:accountHeaders(),body:body?JSON.stringify(body):undefined,cache:'no-store'});const d=await r.json().catch(()=>({error:'サーバー応答を読み取れません'}));if(!r.ok){const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;e.code=d.code||'';throw e}return d}
+async function ensureAccount(){if(ACCOUNT.ready)return ACCOUNT.ready;ACCOUNT.ready=(async()=>{readAccount();if(ACCOUNT.token){try{const d=await apiCall('/api/me');ACCOUNT.user=d.user;ACCOUNT.id=d.user.id;NET.name=d.user.name;return d.user}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)throw e;ACCOUNT.id='';ACCOUNT.token=''}}const d=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:NET.name})});const a=await d.json();if(!d.ok)throw new Error(a.error||'アカウント登録に失敗しました');ACCOUNT.id=a.id;ACCOUNT.token=a.token;ACCOUNT.user={id:a.id,name:a.name};NET.name=a.name;saveAccount();return ACCOUNT.user})();try{return await ACCOUNT.ready}catch(e){ACCOUNT.ready=null;throw e}}
 function copyPlayerId(){if(!ACCOUNT.id)return;const value=ACCOUNT.id;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(value).then(()=>msg('プレイヤーIDをコピーしました')).catch(()=>msg('ID: '+value));else msg('ID: '+value)}
 let friendReturn='menu';
 function openFriends(){friendReturn=NET.r?'lobby':'menu';$('menu').style.display='none';$('lobby').style.display='none';$('friends').style.display='flex';refreshFriends();}
@@ -205,8 +231,8 @@ async function removeFriend(id){if(!confirm('このフレンドを削除しま�
 function randomPartyCode(){const chars='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<4;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s}
 async function inviteFriend(id){try{if(!ACCOUNT.token)await ensureAccount();if(!NET.r||!NET.code){$('friends').style.display='none';$('lobby').style.display='flex';NET.host=true;const ok=await joinParty(randomPartyCode(),true);if(!ok)throw new Error('パーティを作成できませんでした')}await apiCall('/api/invites',{targetId:id,code:NET.code});$('friendStatus').textContent='パーティ招待を送信しました。コード '+NET.code.toUpperCase();await refreshFriends()}catch(e){$('friendStatus').textContent=e.message}}
 async function respondPartyInvite(id,accept){try{const d=await apiCall('/api/invites/respond',{inviteId:id,accept});if(accept&&d.code){$('friends').style.display='none';$('lobby').style.display='flex';$('lbtn').style.display='block';$('jc').value=d.code.toUpperCase();await joinParty(d.code,false)}await refreshFriends()}catch(e){$('friendStatus').textContent=e.message}}
-async function refreshFriends(){if(!$('friends'))return;try{await ensureAccount();$('myPlayerId').textContent=ACCOUNT.id;$('friendStatus').textContent='接続中 · プレイヤーIDを友達に共有できます。';const d=await apiCall('/api/friends');$('friendRequests').innerHTML=d.incoming.length?d.incoming.map(r=>'<div class="friend-row"><div class="who"><b>'+esc(r.fromName)+'</b><br><small>'+esc(r.from)+'</small></div><div class="friend-actions"><button onclick="respondFriendRequest(&quot;'+r.id+'&quot;,true)">承認</button><button onclick="respondFriendRequest(&quot;'+r.id+'&quot;,false)" style="background:#5b6573">拒否</button></div></div>').join(''):'<div class="friend-empty">届いた申請はありません。</div>';$('friendList').innerHTML=d.friends.length?d.friends.map(u=>friendRow(u,'<button onclick="inviteFriend(&quot;'+u.id+'&quot;)">チームに招待</button><button onclick="removeFriend(&quot;'+u.id+'&quot;)" style="background:#5b6573">削除</button>')).join(''):'<div class="friend-empty">まだフレンドがいません。上の検索から追加できます。</div>';const inv=await apiCall('/api/invites');$('partyInvites').innerHTML=inv.invites.length?inv.invites.map(i=>'<div class="friend-row"><div class="who"><b>'+esc(i.fromName)+'</b><br><small>パーティコード '+esc(i.code.toUpperCase())+'</small></div><div class="friend-actions"><button onclick="respondPartyInvite(&quot;'+i.id+'&quot;,true)">参加</button><button onclick="respondPartyInvite(&quot;'+i.id+'&quot;,false)" style="background:#5b6573">拒否</button></div></div>').join(''):'<div class="friend-empty">新しい招待はありません。</div>'}catch(e){$('friendStatus').textContent='接続できません：'+e.message;$('myPlayerId').textContent='未接続'}}
-ensureAccount().then(()=>heartbeat()).catch(e=>console.warn('account init:',e.message));
+async function refreshFriends(){if(!$('friends'))return;try{await ensureAccount();$('myPlayerId').textContent=ACCOUNT.id;$('friendStatus').textContent='接続中 · プレイヤーIDを友達に共有できます。';const d=await apiCall('/api/friends');$('friendRequests').innerHTML=d.incoming.length?d.incoming.map(r=>'<div class="friend-row"><div class="who"><b>'+esc(r.fromName)+'</b><br><small>'+esc(r.from)+'</small></div><div class="friend-actions"><button onclick="respondFriendRequest(&quot;'+r.id+'&quot;,true)">承認</button><button onclick="respondFriendRequest(&quot;'+r.id+'&quot;,false)" style="background:#5b6573">拒否</button></div></div>').join(''):'<div class="friend-empty">届いた申請はありません。</div>';$('friendList').innerHTML=d.friends.length?d.friends.map(u=>friendRow(u,'<button onclick="openFriendChat(&quot;'+u.id+'&quot;)">チャット</button><button onclick="inviteFriend(&quot;'+u.id+'&quot;)">チームに招待</button><button onclick="removeFriend(&quot;'+u.id+'&quot;)" style="background:#5b6573">削除</button>')).join(''):'<div class="friend-empty">まだフレンドがいません。上の検索から追加できます。</div>';const inv=await apiCall('/api/invites');$('partyInvites').innerHTML=inv.invites.length?inv.invites.map(i=>'<div class="friend-row"><div class="who"><b>'+esc(i.fromName)+'</b><br><small>パーティコード '+esc(i.code.toUpperCase())+'</small></div><div class="friend-actions"><button onclick="respondPartyInvite(&quot;'+i.id+'&quot;,true)">参加</button><button onclick="respondPartyInvite(&quot;'+i.id+'&quot;,false)" style="background:#5b6573">拒否</button></div></div>').join(''):'<div class="friend-empty">新しい招待はありません。</div>'}catch(e){$('friendStatus').textContent='接続できません：'+e.message;$('myPlayerId').textContent='未接続'}}
+ensureAccount().then(()=>heartbeat()).catch(e=>{console.warn('account init:',e.message);if(e.code==='ACCOUNT_BANNED')msg('このアカウントは利用停止中です。管理者にお問い合わせください。')});
 async function heartbeat(){try{await ensureAccount();await apiCall('/api/heartbeat',{})}catch(e){console.warn('heartbeat:',e.message)}}
 setInterval(heartbeat,20000);
 setInterval(()=>{if(ACCOUNT.token){if($('friends').style.display==='flex')refreshFriends();else apiCall('/api/invites').then(d=>{if(d.invites&&d.invites.length)msg('フレンドからパーティ招待が届いています。フレンドリストを確認！')}).catch(()=>{})}},7000);
@@ -214,7 +240,7 @@ setInterval(()=>{if(ACCOUNT.token){if($('friends').style.display==='flex')refres
 function mb(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let srng=null,nT=0,shotId=0,lastShot=null;const SR=(a,b)=>a+(srng?srng():Math.random())*(b-a);
 async function joinParty(code,host){code=(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(code.length<4){$('lmsg').textContent='コードは4文字です';return}$('lmsg').textContent='接続中...';
-try{const R0=await claude.use('room');if(!R0)throw 0;NET.r=await R0.join('party-'+code)}catch(e){$('lmsg').textContent='オンライン機能を使えません（このページを開ける招待済みの人同士でのみ使えます）';return}
+try{await ensureAccount();const R0=await claude.use('room');if(!R0)throw new Error('オンライン機能を使えません');NET.r=await R0.join('party-'+code)}catch(e){$('lmsg').textContent=e.message||'オンライン機能を使えません（アカウントまたはサーバー接続を確認してください）';return}
 NET.code=code;NET.host=!!host;NET.peerId=NET.r.peerId||'';NET.r.presence({nm:NET.name,hs:host?1:0,go:null});NET.r.onPeers(()=>lobbyUpd());lobbyUpd();$('lbtn').style.display='none';return true}
 function mkParty(){joinParty(Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join(''),true)}
 function lobbyUpd(){if(state!=='menu')return;const ps=NET.r.peers().filter(p=>p.kind==='viewer');$('lmsg').innerHTML='パーティコード: <b style="font-size:40px;letter-spacing:6px">'+NET.code.toUpperCase()+'</b><br>友達にこのコードを伝えてください（最大を4人）';
@@ -393,8 +419,68 @@ let adminSessionToken='',adminOffset=0,adminHasMore=false,adminCommandBuffer='',
 function openAdminPanel(){const overlay=document.getElementById('adminOverlay');if(!overlay)return;overlay.style.display='flex';document.getElementById('adminLogin').style.display='block';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLoginError').textContent='';document.getElementById('adminPassword').value='';setTimeout(()=>document.getElementById('adminPassword').focus(),30)}
 async function closeAdminPanel(){const token=adminSessionToken;adminSessionToken='';if(token)fetch('/api/admin/logout',{method:'POST',headers:{'Authorization':'Bearer '+token}}).catch(()=>{});document.getElementById('adminOverlay').style.display='none'}
 async function adminLogin(){const errorBox=document.getElementById('adminLoginError'),password=document.getElementById('adminPassword').value;errorBox.textContent='';if(!password){errorBox.textContent='パスワードを入力してください。';return}try{const response=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password}),cache:'no-store'});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'管理者ログインに失敗しました。');adminSessionToken=data.token;document.getElementById('adminPassword').value='';document.getElementById('adminLogin').style.display='none';document.getElementById('adminDashboard').style.display='block';await adminLoadUsers(0)}catch(error){errorBox.textContent=error.message||'ログインできませんでした。'}}
-async function adminLoadUsers(offset){if(!adminSessionToken)return;adminOffset=Math.max(0,Number(offset)||0);const body=document.getElementById('adminUsers'),summary=document.getElementById('adminSummary');body.innerHTML='<tr><td colspan="4">読み込み中...</td></tr>';try{const term=document.getElementById('adminSearch').value.trim(),query=new URLSearchParams({offset:String(adminOffset)});if(term)query.set('q',term);const response=await fetch('/api/admin/users?'+query.toString(),{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'}),data=await response.json().catch(()=>({}));if(response.status===401){adminSessionToken='';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLogin').style.display='block';document.getElementById('adminLoginError').textContent='認証の有効期限が切れました。もう一度ログインしてください。';return}if(!response.ok)throw new Error(data.error||'ユーザー一覧を取得できませんでした。');const users=Array.isArray(data.users)?data.users:[];adminHasMore=!!data.hasMore;summary.textContent=(term?'検索結果':'登録ユーザー一覧')+' · このページ '+users.length+' 人'+(adminHasMore?' · 次のページがあります':'');body.innerHTML=users.length?users.map(user=>{const created=user.createdAt?new Date(user.createdAt).toLocaleString('ja-JP'):'不明';return '<tr><td><b>'+esc(user.name||'Player')+'</b></td><td>'+esc(user.id||'')+'</td><td>'+esc(created)+'</td><td><span class="'+(user.online?'admin-online':'admin-offline')+'">'+(user.online?'オンライン':'オフライン')+'</span></td></tr>'}).join(''):'<tr><td colspan="4">該当するユーザーはいません。</td></tr>';document.getElementById('adminPrev').disabled=adminOffset<=0;document.getElementById('adminNext').disabled=!adminHasMore;document.getElementById('adminPageLabel').textContent=(Math.floor(adminOffset/100)+1)+'ページ目'}catch(error){summary.textContent='エラー：'+(error.message||'取得に失敗しました');body.innerHTML='<tr><td colspan="4">ユーザー一覧を表示できません。</td></tr>'}}
+async function adminLoadUsers(offset){if(!adminSessionToken)return;adminOffset=Math.max(0,Number(offset)||0);const body=document.getElementById('adminUsers'),summary=document.getElementById('adminSummary');body.innerHTML='<tr><td colspan="4">読み込み中...</td></tr>';try{const term=document.getElementById('adminSearch').value.trim(),query=new URLSearchParams({offset:String(adminOffset)});if(term)query.set('q',term);const response=await fetch('/api/admin/users?'+query.toString(),{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'}),data=await response.json().catch(()=>({}));if(response.status===401){adminSessionToken='';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLogin').style.display='block';document.getElementById('adminLoginError').textContent='認証の有効期限が切れました。もう一度ログインしてください。';return}if(!response.ok)throw new Error(data.error||'ユーザー一覧を取得できませんでした。');const users=Array.isArray(data.users)?data.users:[];adminHasMore=!!data.hasMore;summary.textContent=(term?'検索結果':'登録ユーザー一覧')+' · このページ '+users.length+' 人'+(adminHasMore?' · 次のページがあります':'');body.innerHTML=users.length?users.map(user=>{const created=user.createdAt?new Date(user.createdAt).toLocaleString('ja-JP'):'不明';const state='<span class="'+(user.online?'admin-online':'admin-offline')+'">'+(user.online?'オンライン':'オフライン')+'</span>'+(user.banned?'<br><span style="color:#ff8c8c;font-weight:700">BAN中</span>':'');const action=user.banned?'<button class="admin-unban" onclick="adminUnbanUser(&quot;'+esc(user.id)+'&quot;)">BAN解除</button>':'<button class="admin-ban" onclick="adminBanUser(&quot;'+esc(user.id)+'&quot;)">BAN</button>';return '<tr><td><b>'+esc(user.name||'Player')+'</b></td><td>'+esc(user.id||'')+'</td><td>'+esc(created)+'</td><td>'+state+'</td><td>'+action+(user.banned&&user.banReason?'<br><small>'+esc(user.banReason)+'</small>':'')+'</td></tr>'}).join(''):'<tr><td colspan="5">該当するユーザーはいません。</td></tr>';document.getElementById('adminPrev').disabled=adminOffset<=0;document.getElementById('adminNext').disabled=!adminHasMore;document.getElementById('adminPageLabel').textContent=(Math.floor(adminOffset/100)+1)+'ページ目'}catch(error){summary.textContent='エラー：'+(error.message||'取得に失敗しました');body.innerHTML='<tr><td colspan="4">ユーザー一覧を表示できません。</td></tr>'}}
 function adminSearchUsers(){adminLoadUsers(0)}
 document.getElementById('adminSearch').addEventListener('keydown',event=>{if(event.key==='Enter')adminSearchUsers()});
+
+async function adminAction(path,playerId,reason){
+  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminSessionToken},body:JSON.stringify({playerId,reason}),cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'管理者操作に失敗しました。');
+  return data;
+}
+async function adminBanUser(playerId){
+  const reason=prompt('BAN理由を入力してください（任意・最大300文字）','');
+  if(reason===null)return;
+  if(!confirm(playerId+' をBANしますか？このアカウントはログアウトされ、オンライン接続も切断されます。'))return;
+  try{await adminAction('/api/admin/ban',playerId,reason);await adminLoadUsers(adminOffset);document.getElementById('adminSummary').textContent='アカウントをBANしました。'}
+  catch(error){document.getElementById('adminSummary').textContent='エラー：'+error.message}
+}
+async function adminUnbanUser(playerId){
+  if(!confirm(playerId+' のBANを解除しますか？'))return;
+  try{await adminAction('/api/admin/unban',playerId,'');await adminLoadUsers(adminOffset);document.getElementById('adminSummary').textContent='BANを解除しました。'}
+  catch(error){document.getElementById('adminSummary').textContent='エラー：'+error.message}
+}
+let activeChatFriendId='',activeChatFriendName='',chatLoadBusy=false;
+async function openFriendChat(playerId){
+  activeChatFriendId=playerId;activeChatFriendName='';
+  document.getElementById('friendChatModal').style.display='flex';
+  document.getElementById('friendChatTitle').textContent='フレンドチャット';
+  document.getElementById('friendChatStatus').textContent='メッセージを読み込み中...';
+  document.getElementById('friendChatMessages').innerHTML='';
+  await loadFriendChat(false);
+  document.getElementById('friendChatInput').focus();
+}
+function closeFriendChat(){activeChatFriendId='';document.getElementById('friendChatModal').style.display='none'}
+async function loadFriendChat(silent){
+  if(!activeChatFriendId||chatLoadBusy)return;
+  chatLoadBusy=true;
+  const box=document.getElementById('friendChatMessages');
+  const wasAtBottom=box.scrollTop+box.clientHeight>=box.scrollHeight-35;
+  try{
+    const data=await apiCall('/api/chat?with='+encodeURIComponent(activeChatFriendId));
+    activeChatFriendName=data.peer&&data.peer.name?data.peer.name:activeChatFriendId;
+    document.getElementById('friendChatTitle').textContent=activeChatFriendName;
+    document.getElementById('friendChatStatus').textContent='フレンドとの個別チャット · メッセージは保存されます';
+    box.innerHTML=data.messages.length?data.messages.map(message=>{
+      const time=message.createdAt?new Date(message.createdAt).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):'';
+      return '<div class="chat-line '+(message.mine?'mine':'')+'"><div class="chat-meta">'+(message.mine?'あなた':esc(activeChatFriendName))+' · '+esc(time)+'</div><div class="chat-bubble">'+esc(message.message).replace(/\n/g,'<br>')+'</div></div>';
+    }).join(''):'<div class="chat-sub" style="text-align:center;margin:auto">まだメッセージはありません。最初のメッセージを送ってみよう！</div>';
+    if(wasAtBottom||!silent)box.scrollTop=box.scrollHeight;
+  }catch(error){document.getElementById('friendChatStatus').textContent=error.message||'チャットを読み込めませんでした。'}
+  finally{chatLoadBusy=false}
+}
+async function sendFriendChat(){
+  const input=document.getElementById('friendChatInput'),message=input.value.trim();
+  if(!activeChatFriendId||!message)return;
+  if(message.length>500){document.getElementById('friendChatStatus').textContent='メッセージは500文字以内にしてください。';return}
+  input.disabled=true;
+  try{await apiCall('/api/chat',{targetId:activeChatFriendId,message});input.value='';await loadFriendChat(false)}
+  catch(error){document.getElementById('friendChatStatus').textContent=error.message||'送信できませんでした。'}
+  finally{input.disabled=false;input.focus()}
+}
+document.getElementById('friendChatInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();sendFriendChat()}});
+setInterval(()=>{if(activeChatFriendId&&document.getElementById('friendChatModal').style.display==='flex')loadFriendChat(true)},3500);
+
 document.addEventListener('keydown',event=>{if(state==='play')return;const target=event.target;if(target&&(target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.isContentEditable))return;const now=Date.now();if(now-adminCommandLastAt>3000)adminCommandBuffer='';adminCommandLastAt=now;if(!event.key||event.key.length!==1)return;adminCommandBuffer=(adminCommandBuffer+event.key.toLowerCase()).slice(-10);if(adminCommandBuffer==='stormadmin'){adminCommandBuffer='';event.preventDefault();event.stopPropagation();openAdminPanel()}},true);
 </script></body></html>
