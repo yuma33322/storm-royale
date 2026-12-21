@@ -679,7 +679,8 @@ wss.on('connection', async (ws, req) => {
       const sender = current && current.get(id);
       if (!sender) return;
       const type = String(data.payload.type || '');
-      const hostOnly = ['bots', 'drop', 'matchEnd', 'playerDamage', 'kill'];
+      const hostOnly = ['bots', 'drop', 'matchEnd', 'playerDamage', 'kill', 'buildPlaced', 'buildRemoved', 'buildDenied'];
+      const peerRequests = ['buildRequest', 'buildRemoveRequest'];
       if (hostOnly.includes(type) && !sender.pres.hs) return;
       if (type === 'botHit') {
         if (sender.pres.hs) return;
@@ -688,9 +689,30 @@ wss.on('connection', async (ws, req) => {
         if (!Number.isInteger(botId) || !Number.isFinite(damage) || damage <= 0 || damage > 200) return;
         if (Date.now() - sender.lastBotHit < 35) return;
         sender.lastBotHit = Date.now();
+      } else if (peerRequests.includes(type)) {
+        if (sender.pres.hs) return;
+        if (type === 'buildRequest') {
+          const piece = data.payload.piece;
+          if (!piece || typeof piece !== 'object' || Array.isArray(piece)) return;
+          if (typeof piece.id !== 'string' || piece.id.length > 80) return;
+          if (!['wall', 'stair', 'floor', 'roof'].includes(piece.kind)) return;
+          if (![piece.x, piece.y, piece.z, piece.rot].every(Number.isFinite)) return;
+          if (Math.abs(piece.x) > 250 || Math.abs(piece.z) > 250 || piece.y < -5 || piece.y > 120) return;
+          if (!Number.isInteger(piece.rot) || piece.rot < 0 || piece.rot > 3) return;
+        } else if (typeof data.payload.id !== 'string' || data.payload.id.length > 80) return;
+        const now = Date.now();
+        if (now - (sender.lastBuildRequest || 0) < 65) return;
+        sender.lastBuildRequest = now;
       } else if (!hostOnly.includes(type)) return;
       if (type === 'bots' && (!Array.isArray(data.payload.bots) || data.payload.bots.length > 60)) return;
       if (type === 'matchEnd' && typeof data.payload.win !== 'boolean') return;
+      if (type === 'buildPlaced') {
+        const piece = data.payload.piece;
+        if (!piece || typeof piece !== 'object' || Array.isArray(piece)) return;
+        if (typeof piece.id !== 'string' || piece.id.length > 80 || !['wall', 'stair', 'floor', 'roof'].includes(piece.kind)) return;
+      }
+      if (type === 'buildRemoved' && (typeof data.payload.id !== 'string' || data.payload.id.length > 80)) return;
+      if (type === 'buildDenied' && (typeof data.payload.target !== 'string' || data.payload.target.length > 80)) return;
       const packet = JSON.stringify({ t: 'game', from: id, payload: data.payload });
       if (packet.length > 7800) return;
       for (const [peerId, client] of current) {
