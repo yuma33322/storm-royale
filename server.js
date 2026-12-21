@@ -489,6 +489,9 @@ async function handleApi(req, res, url) {
     return json(res, 404, { error: 'APIが見つかりません。' });
   } catch (err) {
     console.error('API error:', err.message);
+    if (err.dbCode === '23505') {
+      return json(res, 409, { error: 'そのユーザー名は既に使われています。別の名前にしてください。' });
+    }
     return json(res, err.status && err.status >= 400 && err.status < 500 ? 400 : 500, {
       error: err.message === 'Supabase環境変数が設定されていません'
         ? 'サーバーのデータベース設定が不足しています。Renderの環境変数を確認してください。'
