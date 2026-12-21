@@ -1704,7 +1704,7 @@ document.addEventListener('keydown',captureKeyBinding,true);
 addEventListener('keydown',e=>{const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
 if(c==='KeyZ'&&!e.repeat){toggleBuildMode();e.preventDefault();return}
 if(buildMode&&!e.repeat&&(c==='KeyC'||c==='KeyV')){e.preventDefault();placeBuildType(c==='KeyC'?'floor':'roof');return}
-if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat)placeBuildType('stair');else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6'&&!e.repeat){sel(+c[5]-1);toggleBuildMode()}else if(['KeyE','KeyQ','Space','KeyF'].includes(c)&&!e.repeat){toggleBuildMode();if(c==='KeyF'&&!nearestDownedFriend())interact()}else if(c==='Escape')toggleBuildMode();return}
+if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat)placeBuildType('stair');else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6'&&!e.repeat){sel(+c[5]-1);toggleBuildMode()}else if(['KeyE','KeyQ','KeyF'].includes(c)&&!e.repeat){toggleBuildMode();if(c==='KeyF'&&!nearestDownedFriend())interact()}else if(c==='Escape')toggleBuildMode();return}
 if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);else if(c==='KeyR')reload();else if(c==='KeyF'){if(!nearestDownedFriend())interact()}});
 addEventListener('keyup',e=>{keys[canonicalKey(e.code)]=0;if(canonicalKey(e.code)==='KeyF'&&P.reviveTarget){P.reviveTarget='';P.reviveT=0;if(NET.on&&NET.r)NET.r.presence({rvTo:null,rv:0})}});
 addEventListener('wheel',e=>{
