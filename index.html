@@ -886,14 +886,14 @@ detailBox(112,H(112,z)+.1,z,.18,.025,5,0xe3d5a0);
 }
 function buildWorld(){
 roads();
-const reserved=[[-165,25],[142,-18],[174,174],[15,176],[-148,128]];
+const reserved=[[-165,25],[142,-18],[174,174],[15,176],[-148,128],[205,100]];
 for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
 const x=i*20+R(-2,2),z=j*20+R(-2,2),dist=Math.hypot(x,z);
 if(dist<25||Math.random()<.13){
 const h=R(19,36),w=R(10,14);tower(x,z,w,w,h);
 const roofY=H(x,z)+h+.2;spawnItem(x,z,'chest',{},roofY);if(Math.random()<.4)rnd(x+3,z+3,1,roofY);
-}else if(Math.random()<.19)house(x,z,R(9,13),R(9,12),Math.random()<.55,3);
-else house(x,z,R(8,12),R(8,12),Math.random()<.55);
+}else if(Math.random()<.19)house(x,z,R(9,13),R(9,12),true,3);
+else house(x,z,R(8,12),R(8,12),true);
 }
 for(let x=-210;x<=210;x+=42)for(let z=-210;z<=210;z+=42){
 const dist=Math.hypot(x,z);if(dist<105)continue;
@@ -912,7 +912,7 @@ else if(px<-130&&pz<0)chance=.42;
 if(Math.random()<chance){
 if(px<-135&&pz>-75&&pz<80&&Math.random()<.55)warehouse(px,pz,R(17,23),R(14,19),R(6,9));
 else if(px>105&&pz>100)house(px,pz,R(10,14),R(10,13),false,Math.random()<.5?0:3);
-else house(px,pz,R(9,13),R(9,12),false,Math.random()<.55?2:Math.floor(Math.random()*5));
+else house(px,pz,R(9,13),R(9,12),Math.random()<.32,Math.random()<.55?2:Math.floor(Math.random()*5));
 }else if(Math.random()<.55){
 if(pz>120&&px>100)rockCluster(px,pz,R(.65,1.05));
 else tree(px,pz);
