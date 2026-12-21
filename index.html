@@ -1103,7 +1103,9 @@ return{x0:d.x-2,x1:d.x+2,z0:d.z-2,z1:d.z+2,y0:d.y+4,y1:d.y+5.5};
 }
 function buildWallBordersStair(wall,stair){
 const w=wall&&wall.buildData?wall.buildData:wall,s=stair&&stair.buildData?stair.buildData:stair;
-if(!w||!s||![w.x,w.y,w.z,w.rot,s.x,s.y,s.z].every(Number.isFinite)||Math.abs(w.y-s.y)>.2)return false;
+if(!w||!s||![w.x,w.y,w.z,w.rot,s.x,s.y,s.z].every(Number.isFinite))return false;
+const onStairBase=Math.abs(w.y-s.y)<=.2,onStairTop=Math.abs(w.y-(s.y+4))<=.2;
+if(!onStairBase&&!onStairTop)return false;
 if(w.rot%2===0)return Math.abs(w.x-s.x)<.2&&Math.abs(Math.abs(w.z-s.z)-2)<.2;
 return Math.abs(w.z-s.z)<.2&&Math.abs(Math.abs(w.x-s.x)-2)<.2;
 }
