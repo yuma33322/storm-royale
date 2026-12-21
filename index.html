@@ -1160,7 +1160,7 @@ function hostPeerId(){if(!NET.r)return'';const p=NET.r.peers().find(q=>q.presenc
 function toggleBuildMode(){
 if(state!=='play'||!P.alive||P.down)return;
 buildMode=!buildMode;md=0;drag=0;ads=0;buildPending=false;buildPendingId='';buildPreviewData=null;buildPreviewClock=0;
-if(buildMode){buildRotation=((Math.round(P.yaw/(Math.PI/2))%4)+4)%4;msg('建築モード：左クリックで壁 / R階段 / C床 / V屋根 / T回転')}
+if(buildMode){buildType='wall';buildRotation=((Math.round(P.yaw/(Math.PI/2))%4)+4)%4;msg('建築モード：左クリックで壁 / R階段 / C床 / V屋根 / T回転')}
 else{if(buildPreviewMesh)buildPreviewMesh.visible=false;$('cross').classList.remove('build-ok','build-ng');msg('戦闘モードに戻りました')}
 buildHudDirty=true;
 }
