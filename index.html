@@ -1217,12 +1217,6 @@ async function adminDeleteUser(playerId){
   if(!confirm(playerId+' のアカウントを完全に削除しますか？\nユーザー名・フレンド・申請・招待・チャット履歴などの関連データも削除され、元に戻せません。')){
     return;
   }
-  const typed=prompt('誤操作防止のため、削除するプレイヤーIDをそのまま入力してください。', '');
-  if(typed===null)return;
-  if(typed.trim().toUpperCase()!==playerId){
-    document.getElementById('adminSummary').textContent='プレイヤーIDが一致しないため、削除を中止しました。';
-    return;
-  }
   try{
     await adminAction('/api/admin/delete',playerId,'');
     await adminLoadUsers(adminOffset);
