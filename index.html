@@ -439,16 +439,15 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 <div id="bars" class="o"><div class="bar"><i id="sh" style="background:#3af"></i></div><div class="bar"><i id="hp" style="background:#4d4"></i></div></div>
 <div id="ammo" class="o"></div><div id="resources" class="o">資材　🪵 木材 <b>300</b></div><div id="slots" class="o"></div>
 <div id="msg" class="o"></div><div id="prompt" class="o"></div><div id="usebar" class="o"><i></i></div>
-<div id="buildHud" class="o"><div class="build-head"><span>BUILD MODE / グリッド建築</span><span class="build-wood" id="buildWood">木材 300</span></div><div class="build-parts" id="buildParts"></div><div class="build-help" id="buildHelp">Z モード終了　1 壁　2 階段　3 床　4 屋根　T 回転　左クリック 設置</div><div id="gameAssistant" style="display:none">
+<div id="buildHud" class="o"><div class="build-head"><span>BUILD MODE / グリッド建築</span><span class="build-wood" id="buildWood">木材 300</span></div><div class="build-parts" id="buildParts"></div><div class="build-help" id="buildHelp">Z モード終了　1 壁　2 階段　3 床　4 屋根　T 回転　左クリック 設置</div></div><div id="gameAssistant" style="display:none">
 <button id="assistantToggle" type="button" aria-expanded="false">🤖 ゲームAI</button>
 <section id="assistantPanel" aria-label="ゲームアシスタント">
 <div class="assistant-head"><div><div class="assistant-title">STORM ROYALE アシスタント</div><div class="assistant-sub">ゲーム設定・現在の状況に連動 / 外部API不要</div></div><button id="assistantClose" class="assistant-close" type="button" aria-label="閉じる">×</button></div>
 <div id="assistantMessages"><div class="assistant-msg">こんにちは！操作方法や建築、戦闘のコツを案内するよ。今のキー設定やプレイヤーの状態を読み取って答えるよ。</div></div>
 <div class="assistant-quick"><button type="button" data-assistant-ask="操作方法">操作方法</button><button type="button" data-assistant-ask="建築のやり方">建築のやり方</button><button type="button" data-assistant-ask="今の状況">今の状況</button><button type="button" data-assistant-ask="戦闘アドバイス">戦闘アドバイス</button></div>
 <div class="assistant-compose"><input id="assistantInput" type="text" maxlength="140" autocomplete="off" placeholder="ゲーム操作について質問…"><button id="assistantSend" class="assistant-send" type="button">送信</button></div>
-<div class="assistant-note">F1キーでも開閉できるよ。入力中はゲーム操作に影響しないよ。</div>
+<div class="assistant-note">IキーまたはF1キーで開閉できるよ。入力中はゲーム操作に影響しないよ。</div>
 </section>
-</div>
 </div>
 </div><div id="downed" class="o"></div>
 <div id="inv" class="pn"></div>
@@ -1829,7 +1828,7 @@ function captureKeyBinding(e){if(!waitingBind)return;e.preventDefault();e.stopIm
 document.addEventListener('keydown',captureKeyBinding,true);
 
 // ---- input
-addEventListener('keydown',e=>{if(state==='play'&&e.code==='F1'&&!e.repeat){e.preventDefault();toggleGameAssistant();return}const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
+addEventListener('keydown',e=>{if(state==='play'&&(e.code==='F1'||e.code==='KeyI')&&!e.repeat){const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;e.preventDefault();toggleGameAssistant();return}const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
 if(c==='KeyZ'&&!e.repeat){toggleBuildMode();e.preventDefault();return}
 if(buildMode&&!e.repeat&&(c==='KeyC'||c==='KeyV')){e.preventDefault();placeBuildType(c==='KeyC'?'floor':'roof');return}
 if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat)placeBuildType('stair');else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6'&&!e.repeat){sel(+c[5]-1);toggleBuildMode()}else if(['KeyE','KeyQ','KeyF'].includes(c)&&!e.repeat){toggleBuildMode();if(c==='KeyF'&&!nearestDownedFriend())interact()}else if(c==='Escape')toggleBuildMode();return}
