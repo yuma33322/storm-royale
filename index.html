@@ -1101,6 +1101,18 @@ if(d.kind==='floor')return{x0:d.x-2,x1:d.x+2,z0:d.z-2,z1:d.z+2,y0:d.y,y1:d.y+.18
 if(d.kind==='stair')return{x0:d.x-2,x1:d.x+2,z0:d.z-2,z1:d.z+2,y0:d.y-.12,y1:d.y+4.15};
 return{x0:d.x-2,x1:d.x+2,z0:d.z-2,z1:d.z+2,y0:d.y+4,y1:d.y+5.5};
 }
+function buildWallBordersStair(wall,stair){
+const w=wall&&wall.buildData?wall.buildData:wall,s=stair&&stair.buildData?stair.buildData:stair;
+if(!w||!s||![w.x,w.y,w.z,w.rot,s.x,s.y,s.z].every(Number.isFinite)||Math.abs(w.y-s.y)>.2)return false;
+if(w.rot%2===0)return Math.abs(w.x-s.x)<.2&&Math.abs(Math.abs(w.z-s.z)-2)<.2;
+return Math.abs(w.z-s.z)<.2&&Math.abs(Math.abs(w.x-s.x)-2)<.2;
+}
+function buildWallsCanMeetAtCorner(a,b){
+const x=a&&a.buildData?a.buildData:a,y=b&&b.buildData?b.buildData:b;
+if(!x||!y||![x.x,x.y,x.z,x.rot,y.x,y.y,y.z,y.rot].every(Number.isFinite)||Math.abs(x.y-y.y)>.15)return false;
+if(x.rot%2===y.rot%2)return false;
+return Math.abs(Math.abs(x.x-y.x)-2)<.2&&Math.abs(Math.abs(x.z-y.z)-2)<.2;
+}
 function buildCanPlace(d,actor){
 if(!validBuildData(d))return false;const q=buildBounds(d);
 if(actor){
@@ -1121,7 +1133,9 @@ for(const b of near(d.x,d.z)){
 if(!b||b.buildId===d.id)continue;
 if(q.x1<=b.x0+.04||q.x0>=b.x1-.04||q.z1<=b.z0+.04||q.z0>=b.z1-.04)continue;
 if(q.y1<=b.y0+.05||q.y0>=b.y1-.05)continue;
-if(d.kind==='stair'&&b.buildKind==='wall')continue;
+if(d.kind==='stair'&&b.buildKind==='wall'&&buildWallBordersStair(b,d))continue;
+if(d.kind==='wall'&&b.buildKind==='stair'&&buildWallBordersStair(d,b))continue;
+if(d.kind==='wall'&&b.buildKind==='wall'&&buildWallsCanMeetAtCorner(d,b))continue;
 return false;
 }
 return true;
@@ -1135,15 +1149,22 @@ if(terrainMesh)objects.add(terrainMesh);
 const hit=buildRaycaster.intersectObjects([...objects],false)[0];let point,normalY=1,hitBuild=null;
 if(hit&&hit.distance<=15){point=hit.point.clone();if(hit.face){buildSurfaceNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);normalY=buildSurfaceNormal.y;if(normalY<.25)point.addScaledVector(buildSurfaceNormal,.35)}hitBuild=hit.object&&hit.object.userData?hit.object.userData.b:null}
 else{const horizontal=Math.max(.25,Math.hypot(dir.x,dir.z)),dist=cl(7/horizontal,6,12);point=cam.position.clone().addScaledVector(dir,dist);point.y=H(point.x,point.z)}
-const ci=Math.floor(point.x/BUILD_SIZE),cj=Math.floor(point.z/BUILD_SIZE),cx=ci*BUILD_SIZE+2,cz=cj*BUILD_SIZE+2;
+let ci=Math.floor(point.x/BUILD_SIZE),cj=Math.floor(point.z/BUILD_SIZE);
+if(buildType==='wall'&&hitBuild&&hitBuild.buildKind==='stair'&&hitBuild.buildData){
+ ci=Math.floor(hitBuild.buildData.x/BUILD_SIZE);cj=Math.floor(hitBuild.buildData.z/BUILD_SIZE);
+}
+const cx=ci*BUILD_SIZE+2,cz=cj*BUILD_SIZE+2;
 const support=gY({x:cx,z:cz,y:point.y+.75});let baseY=normalY>.35?point.y:support+Math.max(0,Math.round((point.y-support-2)/BUILD_SIZE))*BUILD_SIZE;
 if(!Number.isFinite(baseY))baseY=H(cx,cz);
 let x=cx,z=cz,rot=buildRotation;
 const stackOnWall=buildType==='wall'&&hitBuild&&hitBuild.buildKind==='wall'&&hit&&hit.point.y>=hitBuild.y1-.7;
 if(stackOnWall&&hitBuild.buildData){
  x=hitBuild.buildData.x;z=hitBuild.buildData.z;rot=hitBuild.buildData.rot;baseY=hitBuild.buildData.y+4;
-}else if(buildType==='wall'){const nx=-Math.sin(buildRotation*Math.PI/2),nz=-Math.cos(buildRotation*Math.PI/2);if(Math.abs(nz)>=Math.abs(nx))z=nz<0?(cj+1)*4:cj*4;else x=nx<0?(ci+1)*4:ci*4}
-else if(buildType==='floor')rot=0;
+}else{
+ if(buildType==='wall'&&hitBuild&&hitBuild.buildData&&(hitBuild.buildKind==='wall'||hitBuild.buildKind==='stair'))baseY=hitBuild.buildData.y;
+ if(buildType==='wall'){const nx=-Math.sin(buildRotation*Math.PI/2),nz=-Math.cos(buildRotation*Math.PI/2);if(Math.abs(nz)>=Math.abs(nx))z=nz<0?(cj+1)*4:cj*4;else x=nx<0?(ci+1)*4:ci*4}
+ else if(buildType==='floor')rot=0;
+}
 return{id:'preview',kind:buildType,x:+x.toFixed(3),y:+baseY.toFixed(3),z:+z.toFixed(3),rot};
 }
 function buildPreviewGeometry(kind,rot){
