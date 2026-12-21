@@ -300,6 +300,73 @@ async function handleApi(req, res, url) {
         }
         return json(res, 200, { ok: true, playerId, banned: true });
       }
+      if (method === 'POST' && route === '/api/admin/delete') {
+        const body = await readBody(req);
+        const playerId = String(body.playerId || '').trim().toUpperCase();
+        if (!/^SR-[A-F0-9]{6}$/.test(playerId)) {
+          return json(res, 400, { error: 'プレイヤーIDが正しくありません。' });
+        }
+        if (admin.playerId && playerId === admin.playerId) {
+          return json(res, 403, { error: '管理者自身のアカウントは削除できません。' });
+        }
+        const target = await dbRequest('sr_players', {
+          query: q({ select: 'id,name', id: 'eq.' + playerId, limit: '1' })
+        });
+        if (!target.length) return json(res, 404, { error: 'プレイヤーが見つかりません。' });
+
+        const deleteRows = async (table, filters, optional) => {
+          try {
+            await dbRequest(table, {
+              method: 'DELETE',
+              query: q(filters),
+              prefer: 'return=minimal'
+            });
+          } catch (err) {
+            if (optional && (err.dbCode === 'PGRST205' || err.status === 404)) return;
+            throw err;
+          }
+        };
+
+        // Remove every relationship and stored item linked to this player before deleting the account.
+        await deleteRows('sr_friend_messages', {
+          or: '(from_id.eq.' + playerId + ',to_id.eq.' + playerId + ')'
+        }, true);
+        await deleteRows('sr_friend_requests', {
+          or: '(from_id.eq.' + playerId + ',to_id.eq.' + playerId + ')'
+        }, false);
+        await deleteRows('sr_party_invites', {
+          or: '(from_id.eq.' + playerId + ',to_id.eq.' + playerId + ')'
+        }, false);
+        await deleteRows('sr_friendships', {
+          or: '(user_id.eq.' + playerId + ',friend_id.eq.' + playerId + ')'
+        }, false);
+        await deleteRows('sr_bans', { player_id: 'eq.' + playerId }, true);
+
+        const removed = await dbRequest('sr_players', {
+          method: 'DELETE',
+          query: q({ id: 'eq.' + playerId }),
+          prefer: 'return=representation'
+        });
+        if (!removed || !removed.length) {
+          return json(res, 404, { error: 'アカウントが見つからないか、すでに削除されています。' });
+        }
+
+        onlineUsers.delete(playerId);
+        for (const [token, session] of adminSessions) {
+          if (session.playerId === playerId) adminSessions.delete(token);
+        }
+        if (wss) {
+          for (const client of wss.clients) {
+            if (client.playerId === playerId) client.close(4404, 'Account deleted');
+          }
+        }
+        return json(res, 200, {
+          ok: true,
+          playerId,
+          deleted: true,
+          message: 'アカウントと関連データを削除しました。新しいユーザー名で最初から登録できます。'
+        });
+      }
       if (method === 'POST' && route === '/api/admin/unban') {
         const body = await readBody(req);
         const playerId = String(body.playerId || '').trim().toUpperCase();
