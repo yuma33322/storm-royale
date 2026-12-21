@@ -1602,8 +1602,8 @@ function canonicalKey(code){for(const [action,bound] of Object.entries(KEY_BINDI
 function mouseName(n){return ['左クリック','右クリック','中央クリック'][n]||'左クリック'}
 function keyName(code){const names={Space:'SPACE',ShiftLeft:'左SHIFT',ShiftRight:'右SHIFT',ControlLeft:'左CTRL',ControlRight:'右CTRL',Tab:'TAB',Escape:'ESC'};if(names[code])return names[code];if(code.startsWith('Key'))return code.slice(3);if(code.startsWith('Digit'))return code.slice(5);return code}
 function renderKeyBindings(){const root=$('keyBindRows');if(!root)return;root.innerHTML='<div class="key-bind-row"><span>建築設置（マウス）</span><button data-mousebind="1" class="'+(waitingMouseBind?'waiting':'')+'">'+(waitingMouseBind?'マウスをクリック':mouseName(BUILD_PLACE_BUTTON))+'</button></div>'+Object.keys(DEFAULT_BINDINGS).map(k=>'<div class="key-bind-row"><span>'+BIND_LABELS[k]+'</span><button data-bind="'+k+'" class="'+(waitingBind===k?'waiting':'')+'">'+(waitingBind===k?'キーを押してください':keyName(KEY_BINDINGS[k]))+'</button></div>').join('');root.querySelectorAll('[data-bind]').forEach(b=>b.addEventListener('click',()=>{waitingBind=b.dataset.bind;waitingMouseBind=false;renderKeyBindings();$('keyBindStatus').textContent='割り当てたいキーを押してください（ESCでキャンセル）'}));root.querySelector('[data-mousebind]').addEventListener('click',()=>{waitingBind=null;waitingMouseBind=true;renderKeyBindings();$('keyBindStatus').textContent='割り当てたいマウスボタンをクリックしてください'})}
-function openKeySettings(){waitingBind=null;renderKeyBindings();$('keySettings').style.display='flex';$('keyBindStatus').textContent='キーを選択して変更できます'}
-function closeKeySettings(){waitingBind=null;$('keySettings').style.display='none'}
+function openKeySettings(){waitingBind=null;waitingMouseBind=false;renderKeyBindings();$('keySettings').style.display='flex';$('keyBindStatus').textContent='キーを選択して変更できます'}
+function closeKeySettings(){waitingBind=null;waitingMouseBind=false;$('keySettings').style.display='none'}
 function resetKeyBinds(){KEY_BINDINGS={...DEFAULT_BINDINGS};BUILD_PLACE_BUTTON=0;localStorage.setItem('stormRoyaleKeyBindings',JSON.stringify(KEY_BINDINGS));localStorage.setItem('stormRoyaleBuildMouseButton','0');waitingBind=null;waitingMouseBind=false;renderKeyBindings();$('keyBindStatus').textContent='初期設定に戻しました'}
 function captureMouseBinding(e){if(!waitingMouseBind)return;e.preventDefault();e.stopImmediatePropagation();BUILD_PLACE_BUTTON=e.button;localStorage.setItem('stormRoyaleBuildMouseButton',String(e.button));waitingMouseBind=false;renderKeyBindings();$('keyBindStatus').textContent='建築設置を '+mouseName(e.button)+' に設定しました'}
 document.addEventListener('mousedown',captureMouseBinding,true);
@@ -1615,7 +1615,7 @@ addEventListener('keydown',e=>{const c=canonicalKey(e.code);keys[c]=1;if(c==='Sp
 if(c==='KeyZ'&&!e.repeat){toggleBuildMode();e.preventDefault();return}
 if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat){setBuildType('stair');msg('建築パーツ：階段')}else if(c==='KeyC'&&!e.repeat){setBuildType('floor');msg('建築パーツ：床')}else if(c==='KeyV'&&!e.repeat){setBuildType('roof');msg('建築パーツ：屋根')}else if(c==='Escape')toggleBuildMode();else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);return}
 if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);else if(c==='KeyR')reload();else if(c==='KeyF'){if(!nearestDownedFriend())interact()}});
-addEventListener('keyup',e=>{keys[canonicalKey(e.code)]=0;if(e.code==='KeyF'&&P.reviveTarget){P.reviveTarget='';P.reviveT=0;if(NET.on&&NET.r)NET.r.presence({rvTo:null,rv:0})}});
+addEventListener('keyup',e=>{keys[canonicalKey(e.code)]=0;if(canonicalKey(e.code)==='KeyF'&&P.reviveTarget){P.reviveTarget='';P.reviveT=0;if(NET.on&&NET.r)NET.r.presence({rvTo:null,rv:0})}});
 addEventListener('wheel',e=>{
 if(state!=='play'||!buildMode)return;
 e.preventDefault();
