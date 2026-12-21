@@ -328,6 +328,71 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
   #friends .friend-footer{align-items:flex-start;flex-direction:column}
 }
 
+
+/* ---- Admin console theme aligned with the lobby and social hub ---- */
+#adminOverlay.admin-screen{display:none;z-index:1000;align-items:flex-start;justify-content:center;overflow:auto;padding:clamp(14px,3vw,32px);box-sizing:border-box;text-align:left;line-height:1.45;background:radial-gradient(ellipse at 16% 15%,rgba(16,110,162,.27),transparent 38%),radial-gradient(ellipse at 90% 82%,rgba(12,77,117,.22),transparent 36%),linear-gradient(132deg,#030914 0%,#071626 48%,#06101c 100%)}
+#adminOverlay.admin-screen::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.23;background-image:linear-gradient(rgba(112,177,213,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(112,177,213,.08) 1px,transparent 1px);background-size:46px 46px;mask-image:linear-gradient(120deg,black,transparent 90%)}
+#adminOverlay .admin-shell{position:relative;z-index:1;width:min(1120px,100%);max-height:94vh;margin:auto;overflow:auto;box-sizing:border-box}
+#adminOverlay .admin-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 22px;padding:0 0 18px;border-bottom:1px solid #31506a66}
+#adminOverlay .admin-brand{display:flex;align-items:center;gap:14px;min-width:0}
+#adminOverlay .admin-mark{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;border:1px solid #6dcaff88;border-radius:14px;background:linear-gradient(145deg,#1a4c70,#102339);color:#bceaff;font-weight:1000;font-size:23px;letter-spacing:-2px;box-shadow:0 8px 30px #008bd433,inset 0 1px #ffffff35;transform:skew(-5deg)}
+#adminOverlay .admin-eyebrow,#adminOverlay .admin-kicker{font-size:10px;font-weight:900;letter-spacing:2.1px;color:#76c8f1}
+#adminOverlay .admin-head h1{font-size:clamp(24px,3vw,34px);letter-spacing:1.2px;line-height:1.15;margin:2px 0 4px;color:#f2f9ff}
+#adminOverlay .admin-muted{color:#91a8bf;font-size:12px}
+#adminOverlay .admin-close{margin:0;padding:9px 15px;border:1px solid #435a70;border-radius:9px;background:linear-gradient(135deg,#29445e,#1b3047);font-size:12px;white-space:nowrap}
+#adminOverlay .admin-login{width:min(490px,100%);max-width:none;margin:26px auto;padding:clamp(22px,4vw,34px);border:1px solid #294760;border-radius:18px;background:linear-gradient(150deg,rgba(16,34,53,.98),rgba(8,20,34,.98));box-shadow:0 22px 65px #0008,inset 0 1px #ffffff0b;box-sizing:border-box;text-align:left}
+#adminOverlay .admin-login h2,#adminOverlay .admin-dashboard-heading h2{font-size:23px;letter-spacing:.4px;color:#eaf6ff;margin:6px 0 8px}
+#adminOverlay .admin-login>.admin-muted{font-size:12px;line-height:1.7}
+#adminOverlay .admin-password-label{display:block;margin:22px 0 7px;color:#8eabc1;font-size:9px;font-weight:900;letter-spacing:1.7px}
+#adminOverlay #adminPassword{width:100%;height:48px;margin:0;padding:10px 13px;border:1px solid #35536e;border-radius:9px;background:#071522;color:#dff6ff;font-size:15px;outline:none;box-sizing:border-box;user-select:text}
+#adminOverlay #adminPassword:focus{border-color:#65caff;box-shadow:0 0 0 3px #3eaeef1c}
+#adminOverlay #adminPassword::placeholder{color:#61788c}
+#adminOverlay .admin-error{min-height:22px;margin-top:7px;color:#ff909b;font-size:12px}
+#adminOverlay .admin-login-button{width:100%;height:46px;margin:4px 0 0;border:1px solid #4daed4;border-radius:9px;background:linear-gradient(105deg,#17628e,#167daa);font-size:13px;box-shadow:0 7px 22px #0088b52a,inset 0 1px #ffffff33}
+#adminOverlay .admin-login-button span{margin-left:8px;color:#b7eaff}
+#adminOverlay .admin-security-note{display:flex;flex-direction:column;gap:4px;margin-top:20px;padding:12px 13px;border:1px solid #2d5870;border-radius:9px;background:linear-gradient(120deg,#0d2a40,#0a1b2c)}
+#adminOverlay .admin-security-note b{font-size:9px;letter-spacing:1.6px;color:#69c7ef}
+#adminOverlay .admin-security-note span{font-size:10px;line-height:1.6;color:#a3bbcf}
+#adminOverlay .admin-dashboard{padding:clamp(17px,2.5vw,25px);border:1px solid #294760;border-radius:18px;background:linear-gradient(150deg,rgba(16,34,53,.97),rgba(8,20,34,.98));box-shadow:0 22px 65px #0007,inset 0 1px #ffffff0b;box-sizing:border-box}
+#adminOverlay .admin-dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+#adminOverlay .admin-dashboard-heading h2{font-size:20px;margin:4px 0 0}
+#adminOverlay .admin-dashboard-tag{padding:6px 10px;border:1px solid #37546d;border-radius:8px;background:#0a1b2b;color:#91abc3;font-size:9px;font-weight:900;letter-spacing:1.3px}
+#adminOverlay .admin-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+#adminOverlay #adminSearch{flex:1;min-width:210px;height:43px;padding:9px 12px;border:1px solid #35536e;border-radius:9px;background:#071522;color:#dff6ff;font-size:13px;outline:none;box-sizing:border-box;user-select:text}
+#adminOverlay #adminSearch:focus{border-color:#65caff;box-shadow:0 0 0 3px #3eaeef1c}
+#adminOverlay #adminSearch::placeholder{color:#61788c}
+#adminOverlay button{font-size:12px;padding:9px 13px;margin:0;border-radius:8px;cursor:pointer}
+#adminOverlay .admin-tools button:not(.admin-secondary-button){border:1px solid #4daed4;background:linear-gradient(105deg,#17628e,#167daa)}
+#adminOverlay .admin-tools button span{margin-left:6px;color:#b7eaff}
+#adminOverlay .admin-secondary-button{border:1px solid #435a70;background:linear-gradient(135deg,#29445e,#1b3047)}
+#adminOverlay .admin-stat{margin:12px 0;padding:11px 14px;border:1px solid #2c4e68;border-radius:9px;background:linear-gradient(100deg,#0e2b43,#0b1c2c);color:#c7dced;font-size:12px}
+#adminOverlay .admin-table-wrap{overflow:auto;border:1px solid #29445b;border-radius:10px;background:#091827}
+#adminOverlay table{width:100%;min-width:700px;border-collapse:collapse;text-align:left;font-size:12px}
+#adminOverlay th,#adminOverlay td{padding:12px 13px;border-bottom:1px solid #ffffff14;white-space:nowrap;color:#cbdceb}
+#adminOverlay th{position:sticky;top:0;background:#122b40;color:#8fcde9;font-size:9px;font-weight:900;letter-spacing:1px}
+#adminOverlay tbody tr:hover{background:#10283b}
+#adminOverlay tbody tr:last-child td{border-bottom:0}
+#adminOverlay td b{color:#eaf7ff}
+#adminOverlay .admin-online{color:#65e5aa;font-weight:800}
+#adminOverlay .admin-offline{color:#8998a9}
+#adminOverlay .admin-ban{border:1px solid #a44b5b;background:linear-gradient(120deg,#762d3c,#542330);color:#ffe4e8}
+#adminOverlay .admin-unban{border:1px solid #3c9d87;background:linear-gradient(120deg,#126c5c,#145044);color:#dcfff4}
+#adminOverlay .admin-pager{display:flex;align-items:center;justify-content:center;gap:13px;margin-top:15px;color:#a8bfd1;font-size:11px}
+#adminOverlay .admin-pager button{border:1px solid #466680;background:linear-gradient(135deg,#203d56,#142b41);color:#e5f4ff}
+#adminOverlay .admin-pager button:disabled{opacity:.38;cursor:not-allowed}
+#adminOverlay .admin-dashboard-note{margin-top:13px;color:#829bb1;font-size:10px;line-height:1.6}
+@media(max-width:560px){
+  #adminOverlay.admin-screen{padding:12px}
+  #adminOverlay .admin-head{align-items:flex-start;gap:10px;margin-bottom:15px;padding-bottom:13px}
+  #adminOverlay .admin-mark{width:44px;height:44px;flex-basis:44px;font-size:19px}
+  #adminOverlay .admin-brand{gap:10px}
+  #adminOverlay .admin-head h1{font-size:22px}
+  #adminOverlay .admin-login{margin:14px auto;padding:20px}
+  #adminOverlay .admin-tools{align-items:stretch}
+  #adminOverlay #adminSearch{flex-basis:100%;min-width:0}
+  #adminOverlay .admin-tools button{flex:1}
+}
+
 </style></head><body>
 <div id="hud">
 <div id="flash" class="o"></div><div id="sv" class="o"></div><div id="scope" class="o"></div>
@@ -503,12 +568,55 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
     <div id="friendChatMessages"></div>
     <div class="chat-compose"><input id="friendChatInput" type="text" maxlength="500" placeholder="メッセージを入力..." autocomplete="off"><button onclick="sendFriendChat()">送信</button></div>
   </div>
-</div><div id="adminOverlay" class="pn" role="dialog" aria-modal="true" aria-label="管理者パネル">
-<div class="admin-card">
-<div class="admin-head"><div><h1>STORM ROYALE ADMIN</h1><div class="admin-muted">管理者専用 · 登録プレイヤー管理</div></div><button onclick="closeAdminPanel()" style="background:#526174">閉じる</button></div>
-<div id="adminLogin" class="admin-login"><h2>管理者認証</h2><div class="admin-muted">管理者パスワードを入力してください。</div><input id="adminPassword" type="password" autocomplete="current-password" placeholder="管理者パスワード"><div id="adminLoginError" class="admin-error"></div><button onclick="adminLogin()" style="width:100%">ログイン</button><div class="admin-muted" style="margin-top:12px">隠しコマンドだけでは開けません。サーバー認証が必要です。</div></div>
-<div id="adminDashboard" style="display:none"><div class="admin-tools"><input id="adminSearch" maxlength="64" placeholder="ユーザー名またはプレイヤーIDで検索"><button onclick="adminSearchUsers()">検索</button><button onclick="adminLoadUsers(0)">一覧を更新</button></div><div id="adminSummary" class="admin-stat">ユーザー情報を読み込み中...</div><div class="admin-table-wrap"><table><thead><tr><th>ユーザー名</th><th>プレイヤーID</th><th>登録日時</th><th>状態</th><th>アカウント操作</th></tr></thead><tbody id="adminUsers"><tr><td colspan="5">読み込み中...</td></tr></tbody></table></div><div class="admin-pager"><button id="adminPrev" onclick="adminLoadUsers(Math.max(0,adminOffset-100))" disabled>前へ</button><span id="adminPageLabel">1ページ目</span><button id="adminNext" onclick="adminLoadUsers(adminOffset+100)" disabled>次へ</button></div><div class="admin-muted" style="margin-top:12px">登録情報の閲覧と検索ができます。パスワードや認証トークンは表示しません。</div></div>
-</div></div><div id="bannedOverlay" class="pn" style="display:none;z-index:10000;background:radial-gradient(circle at 50% 28%,#3b1018,#050509 72%);padding:24px;box-sizing:border-box">
+</div><div id="adminOverlay" class="pn admin-screen" role="dialog" aria-modal="true" aria-label="管理者パネル">
+  <div class="admin-shell">
+    <header class="admin-head">
+      <div class="admin-brand">
+        <div class="admin-mark">SR</div>
+        <div>
+          <div class="admin-eyebrow">STORM ROYALE / ADMINISTRATION</div>
+          <h1>管理者コンソール</h1>
+          <div class="admin-muted">登録プレイヤー管理・運営ツール</div>
+        </div>
+      </div>
+      <button class="admin-close" onclick="closeAdminPanel()">閉じる</button>
+    </header>
+    <div id="adminLogin" class="admin-login">
+      <div class="admin-kicker">SECURE ACCESS / 01</div>
+      <h2>管理者認証</h2>
+      <div class="admin-muted">管理者パスワードを入力してコンソールにアクセスしてください。</div>
+      <label class="admin-password-label" for="adminPassword">ADMIN PASSWORD</label>
+      <input id="adminPassword" type="password" autocomplete="current-password" placeholder="管理者パスワード" onkeydown="if(event.key==='Enter'){event.preventDefault();adminLogin()}">
+      <div id="adminLoginError" class="admin-error"></div>
+      <button class="admin-login-button" onclick="adminLogin()">ログイン <span>→</span></button>
+      <div class="admin-security-note"><b>SECURE ADMIN ACCESS</b><span>ログインにはサーバー側の認証が必要です。隠しコマンドだけではアクセスできません。</span></div>
+    </div>
+    <div id="adminDashboard" class="admin-dashboard" style="display:none">
+      <div class="admin-dashboard-heading">
+        <div><div class="admin-kicker">CONTROL CENTER / 02</div><h2>プレイヤー管理</h2></div>
+        <span class="admin-dashboard-tag">ADMIN ONLY</span>
+      </div>
+      <div class="admin-tools">
+        <input id="adminSearch" maxlength="64" placeholder="ユーザー名またはプレイヤーIDで検索">
+        <button onclick="adminSearchUsers()">検索 <span>→</span></button>
+        <button class="admin-secondary-button" onclick="adminLoadUsers(0)">一覧を更新</button>
+      </div>
+      <div id="adminSummary" class="admin-stat">ユーザー情報を読み込み中...</div>
+      <div class="admin-table-wrap">
+        <table>
+          <thead><tr><th>ユーザー名</th><th>プレイヤーID</th><th>登録日時</th><th>状態</th><th>アカウント操作</th></tr></thead>
+          <tbody id="adminUsers"><tr><td colspan="5">読み込み中...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="admin-pager">
+        <button id="adminPrev" onclick="adminLoadUsers(Math.max(0,adminOffset-100))" disabled>前へ</button>
+        <span id="adminPageLabel">1ページ目</span>
+        <button id="adminNext" onclick="adminLoadUsers(adminOffset+100)" disabled>次へ</button>
+      </div>
+      <div class="admin-dashboard-note">登録情報の閲覧と検索ができます。パスワードや認証トークンは表示しません。</div>
+    </div>
+  </div>
+</div><div id="bannedOverlay" class="pn" style="display:none;z-index:10000;background:radial-gradient(circle at 50% 28%,#3b1018,#050509 72%);padding:24px;box-sizing:border-box">
   <div style="width:min(620px,94vw);padding:34px 26px;background:#160d12;border:1px solid #a83e50;border-radius:18px;box-shadow:0 20px 90px #000;text-align:center">
     <div style="font-size:54px;line-height:1;color:#ff667d">⛔</div>
     <h1 style="font-size:30px;letter-spacing:1px;color:#ff8090;margin:18px 0 8px">このアカウントは利用停止です</h1>
