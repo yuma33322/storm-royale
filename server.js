@@ -15,6 +15,7 @@ const ADMIN_LOGIN_WINDOW = 15 * 60 * 1000;
 const adminSessions = new Map();
 const adminLoginAttempts = new Map();
 const chatRateLimits = new Map();
+let warnedBanTableMissing = false;
 const rooms = new Map();
 const onlineUsers = new Map();
 let nextId = 1;
@@ -81,7 +82,10 @@ async function getBanRecord(playerId) {
   } catch (err) {
     // Keep existing game accounts working until the one-time sr_bans SQL migration is run.
     if (err.dbCode === 'PGRST205' || err.status === 404) {
-      console.warn('sr_bans table is not ready; account ban checks are temporarily unavailable.');
+      if (!warnedBanTableMissing) {
+        warnedBanTableMissing = true;
+        console.warn('sr_bans table is not ready; account ban checks are temporarily unavailable.');
+      }
       return null;
     }
     throw err;
