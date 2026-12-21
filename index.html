@@ -1676,21 +1676,12 @@ function captureMouseBinding(e){if(!waitingMouseBind)return;e.preventDefault();e
 document.addEventListener('mousedown',captureMouseBinding,true);
 function captureKeyBinding(e){if(!waitingBind)return;e.preventDefault();e.stopImmediatePropagation();if(e.code==='Escape'){waitingBind=null;renderKeyBindings();$('keyBindStatus').textContent='変更をキャンセルしました';return}const target=waitingBind,conflict=Object.keys(KEY_BINDINGS).find(k=>k!==target&&KEY_BINDINGS[k]===e.code&&!((k==='reload'&&target==='buildStair')||(k==='buildStair'&&target==='reload')));if(conflict){$('keyBindStatus').textContent='そのキーは「'+BIND_LABELS[conflict]+'」に割り当て済みです';return}KEY_BINDINGS[target]=e.code;localStorage.setItem('stormRoyaleKeyBindings',JSON.stringify(KEY_BINDINGS));waitingBind=null;renderKeyBindings();$('keyBindStatus').textContent=BIND_LABELS[target]+' を '+keyName(e.code)+' に設定しました'}
 document.addEventListener('keydown',captureKeyBinding,true);
-document.addEventListener('keydown',e=>{
-if(waitingBind||waitingMouseBind||state!=='play'||!buildMode||P.down||e.repeat)return;
-const code=e.code||'',key=(e.key||'').toLowerCase();
-const floorPressed=code===KEY_BINDINGS.buildFloor||(KEY_BINDINGS.buildFloor==='KeyC'&&key==='c');
-const roofPressed=code===KEY_BINDINGS.buildRoof||(KEY_BINDINGS.buildRoof==='KeyV'&&key==='v');
-if(!floorPressed&&!roofPressed)return;
-e.preventDefault();
-e.stopImmediatePropagation();
-placeBuildType(floorPressed?'floor':'roof');
-},true);
 
 // ---- input
-addEventListener('keydown',e=>{if(state==='play'&&buildMode&&!P.down&&!e.repeat){const key=e.code||'';const k=e.key?e.key.toLowerCase():'';if(key===KEY_BINDINGS.buildFloor||(KEY_BINDINGS.buildFloor==='KeyC'&&k==='c')){e.preventDefault();placeBuildType('floor');return}if(key===KEY_BINDINGS.buildRoof||(KEY_BINDINGS.buildRoof==='KeyV'&&k==='v')){e.preventDefault();placeBuildType('roof');return}}const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
+addEventListener('keydown',e=>{const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
 if(c==='KeyZ'&&!e.repeat){toggleBuildMode();e.preventDefault();return}
-if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat)placeBuildType('stair');else if(c==='KeyC'&&!e.repeat)placeBuildType('floor');else if(c==='KeyV'&&!e.repeat)placeBuildType('roof');else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6'&&!e.repeat){sel(+c[5]-1);toggleBuildMode()}else if(['KeyE','KeyQ','Space','KeyF'].includes(c)&&!e.repeat){toggleBuildMode();if(c==='KeyF'&&!nearestDownedFriend())interact()}else if(c==='Escape')toggleBuildMode();return}
+if(buildMode&&!e.repeat&&(c==='KeyC'||c==='KeyV')){e.preventDefault();placeBuildType(c==='KeyC'?'floor':'roof');return}
+if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat)placeBuildType('stair');else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6'&&!e.repeat){sel(+c[5]-1);toggleBuildMode()}else if(['KeyE','KeyQ','Space','KeyF'].includes(c)&&!e.repeat){toggleBuildMode();if(c==='KeyF'&&!nearestDownedFriend())interact()}else if(c==='Escape')toggleBuildMode();return}
 if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);else if(c==='KeyR')reload();else if(c==='KeyF'){if(!nearestDownedFriend())interact()}});
 addEventListener('keyup',e=>{keys[canonicalKey(e.code)]=0;if(canonicalKey(e.code)==='KeyF'&&P.reviveTarget){P.reviveTarget='';P.reviveT=0;if(NET.on&&NET.r)NET.r.presence({rvTo:null,rv:0})}});
 addEventListener('wheel',e=>{
@@ -1701,11 +1692,22 @@ setBuildType(parts[(index+step+parts.length)%parts.length]);
 msg('建築パーツ：'+({wall:'壁',stair:'階段',floor:'床',roof:'屋根'}[buildType]));
 },{passive:false});
 addEventListener('mousedown',e=>{
-if(state==='play'&&buildMode){if(e.button===BUILD_PLACE_BUTTON){e.preventDefault();buildWallHeld=true;buildWallTimer=.22;if(!locked){pendingBuildWallClick=true;drag=1;ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();return}md=0;drag=0;placeBuildType('wall')}return}
+if(state==='play'&&buildMode){
+if(e.button===BUILD_PLACE_BUTTON){
+e.preventDefault();
+buildWallHeld=true;
+buildWallTimer=.16;
+pendingBuildWallClick=false;
+md=0;drag=0;
+placeBuildType('wall');
+if(!locked){drag=1;ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock()}
+}
+return;
+}
 md=1;if(!locked){drag=1;if(state==='play')ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock()}
 });
 addEventListener('mouseup',e=>{if(e.button===BUILD_PLACE_BUTTON)buildWallHeld=false;md=0;drag=0});
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;if(locked&&pendingBuildWallClick&&state==='play'&&buildMode){pendingBuildWallClick=false;placeBuildType('wall');buildWallTimer=.22}});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;if(locked&&pendingBuildWallClick&&state==='play'&&buildMode){pendingBuildWallClick=false;placeBuildType('wall');buildWallTimer=.16}});
 addEventListener('contextmenu',e=>{if(state==='play'&&buildMode)e.preventDefault()});
 addEventListener('mousemove',e=>{if(state==='play'&&(locked||drag)){P.yaw-=e.movementX*.0022;P.pitch=cl(P.pitch-e.movementY*.0022,-1.5,1.5)}});
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
@@ -1715,7 +1717,7 @@ const mini=$('mini').getContext('2d'),base=document.createElement('canvas');base
 function updP(dt){const jumpNow=jumpPressed;jumpPressed=false;if(!P.alive)return;if(P.down){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);let dx=-sn*f+cs*s,dz=-cs*f-sn*s,l=Math.hypot(dx,dz);if(l>0){dx/=l;dz/=l}P.mv=l>0;stp(P.p,dx*1.25*dt,dz*1.25*dt,1);P.downTimer-=dt;if(P.downTimer<=0)die(true);P.cd=0;return}const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
 let dx=-sn*f+cs*s,dz=-cs*f-sn*s;const l=Math.hypot(dx,dz);if(l>0){dx/=l;dz/=l}P.mv=l>0;ads=!buildMode&&keys.KeyQ&&!P.air&&(P.cur>=1&&P.cur<=4);updSpread(dt);
 const want=keys.ControlLeft?1:0;if(want)P.crouch=1;else if(P.crouch&&!hits(P.p,1.8))P.crouch=0;const hg=P.crouch?1.1:1.8;
-if(buildMode&&buildWallHeld&&locked&&!buildPending){buildWallTimer-=dt;if(buildWallTimer<=0){placeBuildType('wall');buildWallTimer=.22}}else if(!buildWallHeld)buildWallTimer=0;
+if(buildMode&&buildWallHeld&&!buildPending){buildWallTimer-=dt;if(buildWallTimer<=0){placeBuildType('wall');buildWallTimer=.16}}else if(!buildWallHeld)buildWallTimer=0;
 let sp=P.crouch?2.6:keys.ShiftLeft?8.5:5.5;if(ads)sp*=.6;
 if(P.mantle){
 const m=P.mantle;
