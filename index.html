@@ -411,7 +411,27 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #cross.build-ok{border-color:#64f0a0!important}
 #cross.build-ng{border-color:#ff6666!important}
 @media(max-width:520px){#buildHud{bottom:116px;min-width:94vw;padding:8px 7px}#buildHud .build-part{font-size:10px;padding:7px 2px}}
-.main-settings-button{width:100%;margin:12px 0 8px;padding:12px 14px;border:1px solid #466078;background:#182b3d;color:#eaf6ff;font-weight:800;cursor:pointer;border-radius:9px}.key-settings-overlay{position:fixed;inset:0;z-index:10000;background:#050b13ef;display:flex;align-items:center;justify-content:center;padding:18px}.key-settings-panel{width:min(760px,96vw);max-height:90vh;overflow:auto;background:#122235;border:1px solid #42627c;border-radius:16px;padding:22px;color:#eaf3fc}.key-settings-panel header,.key-settings-panel footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.key-settings-panel header{border-bottom:1px solid #31475a;padding-bottom:14px}.key-settings-panel h2{margin:5px 0;font-size:24px}.key-settings-panel p{color:#a9bdcf;font-size:13px;line-height:1.7}.key-settings-panel button{cursor:pointer;border:1px solid #45627b;background:#1b3449;color:#eaf3fc;border-radius:8px;padding:9px 13px;font-weight:700}.key-bind-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.key-bind-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#0c1a28;border:1px solid #263e52;border-radius:8px;font-size:13px}.key-bind-row button{min-width:96px;color:#8ed5ff}.key-bind-row button.waiting{background:#6a4c16;color:#fff1bd}#keyBindStatus{font-size:12px;color:#91c9e8}@media(max-width:600px){.key-bind-rows{grid-template-columns:1fr}}</style></head><body>
+.main-settings-button{width:100%;margin:12px 0 8px;padding:12px 14px;border:1px solid #466078;background:#182b3d;color:#eaf6ff;font-weight:800;cursor:pointer;border-radius:9px}.key-settings-overlay{position:fixed;inset:0;z-index:10000;background:#050b13ef;display:flex;align-items:center;justify-content:center;padding:18px}.key-settings-panel{width:min(760px,96vw);max-height:90vh;overflow:auto;background:#122235;border:1px solid #42627c;border-radius:16px;padding:22px;color:#eaf3fc}.key-settings-panel header,.key-settings-panel footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.key-settings-panel header{border-bottom:1px solid #31475a;padding-bottom:14px}.key-settings-panel h2{margin:5px 0;font-size:24px}.key-settings-panel p{color:#a9bdcf;font-size:13px;line-height:1.7}.key-settings-panel button{cursor:pointer;border:1px solid #45627b;background:#1b3449;color:#eaf3fc;border-radius:8px;padding:9px 13px;font-weight:700}.key-bind-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.key-bind-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#0c1a28;border:1px solid #263e52;border-radius:8px;font-size:13px}.key-bind-row button{min-width:96px;color:#8ed5ff}.key-bind-row button.waiting{background:#6a4c16;color:#fff1bd}#keyBindStatus{font-size:12px;color:#91c9e8}@media(max-width:600px){.key-bind-rows{grid-template-columns:1fr}}
+/* ---- Game-only assistant: no external API */
+#gameAssistant{position:absolute;right:16px;bottom:16px;z-index:180;pointer-events:auto;font-family:system-ui,sans-serif}
+#assistantToggle{margin:0;padding:10px 14px;border:1px solid #68bce8;border-radius:24px;background:linear-gradient(135deg,#155078,#102a43);color:#eaf8ff;font-size:13px;font-weight:900;box-shadow:0 5px 22px #0009;cursor:pointer}
+#assistantPanel{display:none;position:absolute;right:0;bottom:54px;width:min(360px,calc(100vw - 28px));max-height:min(560px,72vh);box-sizing:border-box;flex-direction:column;gap:9px;padding:12px;background:linear-gradient(145deg,#101f31f7,#07111df7);border:1px solid #5c91b5;border-radius:14px;box-shadow:0 14px 48px #000d;color:#edf7ff;text-align:left;pointer-events:auto}
+#assistantPanel.open{display:flex}
+#assistantPanel .assistant-head{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #ffffff20;padding-bottom:8px}
+#assistantPanel .assistant-title{font-size:14px;font-weight:900}
+#assistantPanel .assistant-sub{font-size:10px;color:#8dc9e9;margin-top:2px}
+#assistantPanel .assistant-close{margin:0;padding:2px 8px;background:#23394d;border:1px solid #47647e;border-radius:7px;font-size:18px;line-height:1.2}
+#assistantMessages{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:110px;max-height: min(310px,38vh);padding:2px 3px;overscroll-behavior:contain}
+#assistantMessages .assistant-msg{max-width:94%;padding:8px 10px;border-radius:10px;background:#1b3047;color:#eaf5ff;font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+#assistantMessages .assistant-msg.user{align-self:flex-end;background:#15547c}
+#assistantPanel .assistant-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#assistantPanel .assistant-quick button{margin:0;padding:7px 5px;border:1px solid #355874;border-radius:7px;background:#142c42;color:#bce8ff;font-size:11px}
+#assistantPanel .assistant-compose{display:flex;gap:6px}
+#assistantInput{flex:1;min-width:0;box-sizing:border-box;padding:9px 10px;border:1px solid #42617a;border-radius:8px;background:#06111e;color:#fff;font-size:13px;outline:none}
+#assistantPanel .assistant-send{margin:0;padding:8px 11px;border-radius:8px;background:#1676a8;color:#fff;font-size:12px}
+#assistantPanel .assistant-note{font-size:10px;color:#8ea7bb;line-height:1.4}
+@media(max-width:520px){#gameAssistant{right:9px;bottom:10px}#assistantPanel{width:calc(100vw - 18px);max-height:68vh;bottom:50px;padding:10px}#assistantMessages{max-height:30vh}}
+</style></head><body>
 <div id="hud">
 <div id="flash" class="o"></div><div id="sv" class="o"></div><div id="scope" class="o"></div>
 <div id="cross" class="o"></div>
@@ -419,7 +439,17 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 <div id="bars" class="o"><div class="bar"><i id="sh" style="background:#3af"></i></div><div class="bar"><i id="hp" style="background:#4d4"></i></div></div>
 <div id="ammo" class="o"></div><div id="resources" class="o">資材　🪵 木材 <b>300</b></div><div id="slots" class="o"></div>
 <div id="msg" class="o"></div><div id="prompt" class="o"></div><div id="usebar" class="o"><i></i></div>
-<div id="buildHud" class="o"><div class="build-head"><span>BUILD MODE / グリッド建築</span><span class="build-wood" id="buildWood">木材 300</span></div><div class="build-parts" id="buildParts"></div><div class="build-help" id="buildHelp">Z モード終了　1 壁　2 階段　3 床　4 屋根　T 回転　左クリック 設置</div></div>
+<div id="buildHud" class="o"><div class="build-head"><span>BUILD MODE / グリッド建築</span><span class="build-wood" id="buildWood">木材 300</span></div><div class="build-parts" id="buildParts"></div><div class="build-help" id="buildHelp">Z モード終了　1 壁　2 階段　3 床　4 屋根　T 回転　左クリック 設置</div><div id="gameAssistant" style="display:none">
+<button id="assistantToggle" type="button" aria-expanded="false">🤖 ゲームAI</button>
+<section id="assistantPanel" aria-label="ゲームアシスタント">
+<div class="assistant-head"><div><div class="assistant-title">STORM ROYALE アシスタント</div><div class="assistant-sub">ゲーム設定・現在の状況に連動 / 外部API不要</div></div><button id="assistantClose" class="assistant-close" type="button" aria-label="閉じる">×</button></div>
+<div id="assistantMessages"><div class="assistant-msg">こんにちは！操作方法や建築、戦闘のコツを案内するよ。今のキー設定やプレイヤーの状態を読み取って答えるよ。</div></div>
+<div class="assistant-quick"><button type="button" data-assistant-ask="操作方法">操作方法</button><button type="button" data-assistant-ask="建築のやり方">建築のやり方</button><button type="button" data-assistant-ask="今の状況">今の状況</button><button type="button" data-assistant-ask="戦闘アドバイス">戦闘アドバイス</button></div>
+<div class="assistant-compose"><input id="assistantInput" type="text" maxlength="140" autocomplete="off" placeholder="ゲーム操作について質問…"><button id="assistantSend" class="assistant-send" type="button">送信</button></div>
+<div class="assistant-note">F1キーでも開閉できるよ。入力中はゲーム操作に影響しないよ。</div>
+</section>
+</div>
+</div>
 </div><div id="downed" class="o"></div>
 <div id="inv" class="pn"></div>
 <div id="menu" class="pn main-menu">
@@ -1691,6 +1721,104 @@ try{const saved=JSON.parse(localStorage.getItem('stormRoyaleKeyBindings')||'null
 function canonicalKey(code){for(const [action,bound] of Object.entries(KEY_BINDINGS))if(bound===code)return DEFAULT_BINDINGS[action];return code}
 function mouseName(n){return ['左クリック','右クリック','中央クリック'][n]||'左クリック'}
 function keyName(code){const names={Space:'SPACE',ShiftLeft:'左SHIFT',ShiftRight:'右SHIFT',ControlLeft:'左CTRL',ControlRight:'右CTRL',Tab:'TAB',Escape:'ESC'};if(names[code])return names[code];if(code.startsWith('Key'))return code.slice(3);if(code.startsWith('Digit'))return code.slice(5);return code}
+
+const GAME_ASSISTANT_BLOCKED=/(管理|admin|administrator|ban|垢.?ban|権限|パスワード|認証|アカウント削除|ユーザー管理|supabase|service.?role|api.?key|secret|token|トークン|ログイン)/i;
+function gameAssistantKey(action){return keyName(KEY_BINDINGS[action]||DEFAULT_BINDINGS[action])}
+function gameAssistantAdd(text,who){
+const root=$('assistantMessages');if(!root)return;
+const item=document.createElement('div');item.className='assistant-msg'+(who==='user'?' user':'');item.textContent=String(text);root.appendChild(item);
+while(root.children.length>16)root.removeChild(root.firstChild);
+root.scrollTop=root.scrollHeight;
+}
+function gameAssistantControls(){
+const slotNames=[1,2,3,4,5,6].map(n=>gameAssistantKey('slot'+n)).join(' / ');
+return '【基本操作】\n'+
+'移動：'+gameAssistantKey('forward')+' / '+gameAssistantKey('back')+' / '+gameAssistantKey('left')+' / '+gameAssistantKey('right')+'\n'+
+'ジャンプ：'+gameAssistantKey('jump')+'　ダッシュ：'+gameAssistantKey('sprint')+'　しゃがむ：'+gameAssistantKey('crouch')+'\n'+
+'照準：'+gameAssistantKey('aim')+'　射撃：'+gameAssistantKey('shoot')+'　リロード：'+gameAssistantKey('reload')+'\n'+
+'拾う・蘇生：'+gameAssistantKey('interact')+'　インベントリ：'+gameAssistantKey('inventory')+'\n'+
+'アイテムスロット：'+slotNames+'\n\n'+
+'【建築】\n'+gameAssistantKey('buildMode')+'：建築モード切替\n'+
+mouseName(BUILD_PLACE_BUTTON)+'：壁を設置（長押しで連続設置）\n'+
+gameAssistantKey('buildStair')+'：階段　'+gameAssistantKey('buildFloor')+'：床　'+gameAssistantKey('buildRoof')+'：屋根\n'+
+gameAssistantKey('rotate')+'：90度回転　マウスホイール：建築パーツ切替\n'+
+'建築中も'+gameAssistantKey('jump')+'でジャンプできるよ。数字スロットを選ぶと戦闘モードに戻るよ。\n\n'+
+'キー設定を変更すると、この案内にもすぐ反映されるよ。';
+}
+function gameAssistantBuild(){
+const kindNames={wall:'壁',stair:'階段',floor:'床',roof:'屋根'};
+return '建築は'+gameAssistantKey('buildMode')+'で開始・終了。現在は'+(buildMode?'建築モード中':'戦闘モード中')+'だよ。\n'+
+'設置コストは1個につき木材'+BUILD_COST+'。今の木材は'+Math.floor(P.wood)+'。\n'+
+mouseName(BUILD_PLACE_BUTTON)+'で壁を設置し、長押しすると連続設置できるよ。\n'+
+gameAssistantKey('buildStair')+'で階段、'+gameAssistantKey('buildFloor')+'で床、'+gameAssistantKey('buildRoof')+'で屋根。\n'+
+gameAssistantKey('rotate')+'で向きを90度回転、ホイールでパーツを切り替えられるよ。\n'+
+'現在選択中のパーツ：'+(kindNames[buildType]||'壁')+'。';
+}
+function gameAssistantStatus(){
+const selected=curW()?curW().d.n:(HL[ck()]?HL[ck()].n:'ツルハシ');
+return '【現在の状況】\nHP：'+Math.ceil(P.hp)+' / 100\nシールド：'+Math.ceil(P.sh)+' / 100\n木材：'+Math.floor(P.wood)+'\n選択中：'+selected+'\n'+
+(P.down?'状態：ダウン中。味方に近づいてもらい、蘇生を待とう。':P.air?'状態：空中。移動キーで着地点を調整しよう。':'状態：地上。')+
+'\n'+(buildMode?'建築モード：ON':'建築モード：OFF');
+}
+function gameAssistantHealth(){
+const rows=Object.keys(HL).map(k=>HL[k].n+' × '+(P.heal[k]||0)+'（HP +'+HL[k].hp+' / シールド +'+HL[k].sh+'）');
+return '【回復アイテム】\n'+rows.join('\n')+'\n\n'+
+(P.hp<55?(P.heal.med>0?'HPが低めだよ。安全な場所でメディキットを使おう。':'HPが低めで回復アイテムもないよ。建築や遮蔽物で身を守ろう。'):'HPは比較的余裕があるよ。')+
+(P.sh<30?' シールドが少ないので、回復できるタイミングを探そう。':'');
+}
+function gameAssistantWeapon(){
+const c=curW();
+if(!c)return '今は攻撃用の武器を選択していないよ。アイテムスロットを切り替えるか、武器に近づいて'+gameAssistantKey('interact')+'で拾おう。';
+return '【選択中の武器】\n'+c.d.n+'\n装填弾数：'+c.w.mag+' / '+c.d.mag+'\n予備弾数：'+(P.ammo[c.k]||0)+'\n射撃：'+gameAssistantKey('shoot')+'　リロード：'+gameAssistantKey('reload')+'\n'+
+(c.w.mag<=Math.max(3,Math.floor(c.d.mag*.2))&&P.ammo[c.k]>0?'弾が少ないよ。安全な場所でリロードしよう。':'弾数を確認しながら戦おう。');
+}
+function gameAssistantAdvice(){
+const tips=[];
+if(P.down)return 'ダウン中だよ。味方に近づいてもらって蘇生してもらおう。敵の射線から離れることも大切。';
+if(P.hp<45)tips.push(P.heal.med>0?'HPがかなり少ないよ。遮蔽物の裏でメディキットを使おう。':'HPがかなり少ないよ。建築で壁を作って射線を切り、無理な撃ち合いは避けよう。');
+else if(P.hp<70)tips.push('HPが減っているよ。次の戦闘に入る前に回復できると安心。');
+if(P.sh<25)tips.push(P.heal.mini+P.heal.big>0?'シールドが少ないよ。安全を確保してシールド回復を使おう。':'シールドが少ないので、遮蔽物を使って被弾を減らそう。');
+if(P.wood<BUILD_COST*3)tips.push('木材が少ないよ。ツルハシで木を壊して資材を集めよう。設置には1個'+BUILD_COST+'必要だよ。');
+const c=curW();
+if(c&&c.w.mag<=Math.max(3,Math.floor(c.d.mag*.2))&&P.ammo[c.k]>0)tips.push('今の武器の弾が少ないよ。戦闘の合間にリロードしよう。');
+if(!c&&!HL[ck()])tips.push('攻撃用の武器を持っていないか、ツルハシを選択中だよ。近くの武器を拾って装備しよう。');
+if(buildMode)tips.push('建築モード中だよ。敵の方向に壁を置いて射線を切り、必要なら階段で高低差を作ろう。');
+if(!tips.length)tips.push('HP・シールド・資材に余裕があるよ。敵を見つけたら遮蔽物を意識し、撃ち合いでは位置を変え続けよう。');
+tips.push('現在値を読み取ったアドバイスだよ。状況が変わったら、もう一度「戦闘アドバイス」と聞いてね。');
+return '【今のおすすめ】\n'+tips.join('\n');
+}
+function gameAssistantAnswer(question){
+const q=String(question||'').toLowerCase();
+if(GAME_ASSISTANT_BLOCKED.test(q))return 'このアシスタントは、ゲーム内の操作・建築・戦闘の案内だけに対応しているよ。';
+if(/操作|キー|ボタン|設定|移動|ジャンプ|ダッシュ|照準|コントロール|やり方/.test(q))return gameAssistantControls();
+if(/建築|壁|階段|床|屋根|回転|設置|木材/.test(q))return gameAssistantBuild();
+if(/回復|hp|体力|シールド|メディキット|ポーション/.test(q))return gameAssistantHealth();
+if(/武器|弾|リロード|射撃|攻撃/.test(q))return gameAssistantWeapon();
+if(/状況|ステータス|今|現在/.test(q))return gameAssistantStatus();
+if(/アドバイス|コツ|攻略|立ち回り|戦い|勝つ|おすすめ|どうすれば/.test(q))return gameAssistantAdvice();
+return '操作・建築・武器・回復・今の状況・戦闘アドバイスについて質問してね。たとえば「建築のやり方」や「今の状況」と聞いてみて。';
+}
+function gameAssistantAsk(question){
+const value=String(question||'').trim();if(!value)return;
+if(GAME_ASSISTANT_BLOCKED.test(value)){gameAssistantAdd(gameAssistantAnswer(value),'assistant');return}
+gameAssistantAdd(value,'user');gameAssistantAdd(gameAssistantAnswer(value),'assistant');
+}
+function toggleGameAssistant(force){
+const panel=$('assistantPanel'),toggle=$('assistantToggle');if(!panel||!toggle)return;
+const open=typeof force==='boolean'?force:!panel.classList.contains('open');
+panel.classList.toggle('open',open);toggle.setAttribute('aria-expanded',String(open));
+if(open){if(document.pointerLockElement===ren.domElement)document.exitPointerLock();$('assistantInput').focus()}
+}
+function submitGameAssistant(){
+const input=$('assistantInput');if(!input)return;
+const value=input.value.trim();if(!value)return;input.value='';gameAssistantAsk(value);
+}
+$('assistantToggle').addEventListener('click',()=>toggleGameAssistant());
+$('assistantClose').addEventListener('click',()=>toggleGameAssistant(false));
+$('assistantSend').addEventListener('click',submitGameAssistant);
+$('assistantInput').addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Enter'){event.preventDefault();submitGameAssistant()}});
+document.querySelectorAll('[data-assistant-ask]').forEach(button=>button.addEventListener('click',()=>gameAssistantAsk(button.dataset.assistantAsk)));
+
 function renderKeyBindings(){const root=$('keyBindRows');if(!root)return;root.innerHTML='<div class="key-bind-row"><span>建築設置（マウス）</span><button data-mousebind="1" class="'+(waitingMouseBind?'waiting':'')+'">'+(waitingMouseBind?'マウスをクリック':mouseName(BUILD_PLACE_BUTTON))+'</button></div>'+Object.keys(DEFAULT_BINDINGS).map(k=>'<div class="key-bind-row"><span>'+BIND_LABELS[k]+'</span><button data-bind="'+k+'" class="'+(waitingBind===k?'waiting':'')+'">'+(waitingBind===k?'キーを押してください':keyName(KEY_BINDINGS[k]))+'</button></div>').join('');root.querySelectorAll('[data-bind]').forEach(b=>b.addEventListener('click',()=>{waitingBind=b.dataset.bind;waitingMouseBind=false;renderKeyBindings();$('keyBindStatus').textContent='割り当てたいキーを押してください（ESCでキャンセル）'}));root.querySelector('[data-mousebind]').addEventListener('click',()=>{waitingBind=null;waitingMouseBind=true;renderKeyBindings();$('keyBindStatus').textContent='割り当てたいマウスボタンをクリックしてください'})}
 function openKeySettings(){waitingBind=null;waitingMouseBind=false;renderKeyBindings();$('keySettings').style.display='flex';$('keyBindStatus').textContent='キーを選択して変更できます'}
 function closeKeySettings(){waitingBind=null;waitingMouseBind=false;$('keySettings').style.display='none'}
@@ -1701,7 +1829,7 @@ function captureKeyBinding(e){if(!waitingBind)return;e.preventDefault();e.stopIm
 document.addEventListener('keydown',captureKeyBinding,true);
 
 // ---- input
-addEventListener('keydown',e=>{const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
+addEventListener('keydown',e=>{if(state==='play'&&e.code==='F1'&&!e.repeat){e.preventDefault();toggleGameAssistant();return}const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
 if(c==='KeyZ'&&!e.repeat){toggleBuildMode();e.preventDefault();return}
 if(buildMode&&!e.repeat&&(c==='KeyC'||c==='KeyV')){e.preventDefault();placeBuildType(c==='KeyC'?'floor':'roof');return}
 if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat)placeBuildType('stair');else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6'&&!e.repeat){sel(+c[5]-1);toggleBuildMode()}else if(['KeyE','KeyQ','KeyF'].includes(c)&&!e.repeat){toggleBuildMode();if(c==='KeyF'&&!nearestDownedFriend())interact()}else if(c==='Escape')toggleBuildMode();return}
@@ -1715,6 +1843,7 @@ setBuildType(parts[(index+step+parts.length)%parts.length]);
 msg('建築パーツ：'+({wall:'壁',stair:'階段',floor:'床',roof:'屋根'}[buildType]));
 },{passive:false});
 addEventListener('mousedown',e=>{
+if(e.target&&e.target.closest&&e.target.closest('#gameAssistant')){md=0;drag=0;return}
 if(state==='play'&&buildMode){
 if(e.button===BUILD_PLACE_BUTTON){
 e.preventDefault();
@@ -1778,7 +1907,7 @@ if(P.rl>0){P.rl-=dt;const c=curW();if(!c)P.rl=0;else if(P.rl<=0){const n=Math.mi
 if(P.use>0){const kk=ck(),h=HL[kk];if(!h)P.use=0;else{P.use-=dt;if(P.use<=0){P.heal[kk]--;if(P.heal[kk]<=0){P.order.splice(P.order.indexOf(kk),1);sel(0)}P.hp=Math.min(100,P.hp+h.hp);P.sh=Math.min(100,P.sh+h.sh);msg(h.n+'を使った');beep(700)}}}
 if(P.down)return;if(!buildMode&&(md||keys.KeyE)&&locked+drag>=0)fire();
 }
-function hud(){buildHudUpdate();const c=curW();drawSnd2();$('kbox').innerHTML='<div style="font-size:11px;opacity:.8">キル</div>'+kills+(NET.on?'<div style="font-size:11px;opacity:.8">PARTY '+NET.code.toUpperCase()+'</div>':'');const cz=Math.max(8,2*(P.sprd||.004)*(innerHeight/2)/Math.tan(cam.fov*Math.PI/360)),ce=$('cross');crossR=cz/2;ce.style.width=ce.style.height=cz+'px';ce.style.margin=-cz/2+'px';$('usebar').style.display=P.use>0?'block':'none';if(P.use>0)$('usebar').firstChild.style.width=(1-P.use/P.ut)*100+'%';$('hp').style.width=P.hp+'%';$('sh').style.width=P.sh+'%';$('downed').style.display=P.down?'block':'none';$('downed').textContent=P.down?'DOWNED　蘇生待ち '+Math.max(0,Math.ceil(P.downTimer))+'秒　/　味方が近くでF長押し':'';
+function hud(){const assistantRoot=$('gameAssistant');if(assistantRoot)assistantRoot.style.display=state==='play'?'block':'none';buildHudUpdate();const c=curW();drawSnd2();$('kbox').innerHTML='<div style="font-size:11px;opacity:.8">キル</div>'+kills+(NET.on?'<div style="font-size:11px;opacity:.8">PARTY '+NET.code.toUpperCase()+'</div>':'');const cz=Math.max(8,2*(P.sprd||.004)*(innerHeight/2)/Math.tan(cam.fov*Math.PI/360)),ce=$('cross');crossR=cz/2;ce.style.width=ce.style.height=cz+'px';ce.style.margin=-cz/2+'px';$('usebar').style.display=P.use>0?'block':'none';if(P.use>0)$('usebar').firstChild.style.width=(1-P.use/P.ut)*100+'%';$('hp').style.width=P.hp+'%';$('sh').style.width=P.sh+'%';$('downed').style.display=P.down?'block':'none';$('downed').textContent=P.down?'DOWNED　蘇生待ち '+Math.max(0,Math.ceil(P.downTimer))+'秒　/　味方が近くでF長押し':'';
 $('top').innerHTML='生存: '+(bots.filter(b=>!b.dead).length+(P.alive?1:0))+' / '+total+'<br>キル: '+kills+'<br>'+(S.st==='wait'?'ストーム縮小まで ':'縮小中 ')+Math.max(0,Math.ceil((S.st==='wait'?PH[Math.min(S.i,4)][0]:PH[Math.min(S.i,4)][1])-S.t))+'s';
 $('ammo').innerHTML=c?c.w.mag+' / '+P.ammo[c.k]+'<div style="font-size:14px;color:#'+RA[c.w.r].c.toString(16).padStart(6,'0')+'">'+RA[c.w.r].n+' '+c.d.n+(P.rl>0?' (リロード)':'')+'</div>':HL[ck()]?'<div style="font-size:16px">'+HL[ck()].n+' x'+P.heal[ck()]+(P.use>0?' 使用中...':' (Eで使用)')+'</div>':'';
 if(hudT<=0){hudT=.1;let h='';CK.forEach((k,i)=>{let t=['ツルハシ','','','','','回復'][i],col='#555';if(W[k]){const w=P.w[k];t=w?RA[w.r].n+'<br>'+W[k].n:'---';if(w)col='#'+RA[w.r].c.toString(16).padStart(6,'0')}else if(k==='heal')t='回復<br>薬'+P.heal.med+' 盾'+P.heal.shd;h+='<div class="sl'+(P.cur===i?' on':'')+'" style="border-bottom-color:'+col+'">'+(i+1)+' '+t+'</div>'});$('slots').innerHTML=slotsHTML();$('resources').innerHTML='資材　🪵 木材 <b>'+Math.floor(P.wood)+'</b>';
