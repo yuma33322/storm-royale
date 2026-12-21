@@ -1153,7 +1153,7 @@ function buildHudUpdate(){
 if(!buildHudDirty)return;buildHudDirty=false;$('buildHud').style.display=buildMode?'flex':'none';$('hud').classList.toggle('building',buildMode);$('buildWood').textContent='木材 '+P.wood;
 const parts=[['wall','▥','壁'],['stair','▱','階段'],['floor','▤','床'],['roof','⌃','屋根']];
 $('buildParts').innerHTML=parts.map(p=>'<div class="build-part'+(buildType===p[0]?' active':'')+'">'+p[1]+'　'+p[2]+'<small>木材 '+BUILD_COST+'</small></div>').join('');
-$('buildHelp').textContent='ホイール：パーツ切替　T：90°回転　左クリック：設置　Z：終了';
+$('buildHelp').textContent='左クリック：壁設置　R：階段　C：床　V：屋根　T：回転　Z：終了';
 }
 function buildDecor(d,b){
 const g=new T.Group(),beam=mat(0x604027),add=(w,h,dep,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,dep),beam);m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=false;g.add(m)};
