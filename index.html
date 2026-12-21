@@ -519,9 +519,60 @@ function syncGameWorld(dt){
 function nearest(){let b=null,bd=3.4;for(const it of items){const d=it.g.position.distanceTo(P.p);if(d<bd){bd=d;b=it}}return b}
 function iname(it){return it.k==='w'?RA[it.o.r].n+' '+W[it.o.t].n:it.k==='ammo'?W[it.o.t].n+'の弾薬':HL[it.k]?HL[it.k].n+(it.o.n>1?' x'+it.o.n:''):it.k==='mat'?'建築素材 x'+it.o.n:'宝箱'}
 function drop(it){items.splice(items.indexOf(it),1);flying.push({g:it.g,s:it.g.position.clone(),t:0});beep(it.k==='w'?RA[it.o.r].m*200+500:600)}
+function swapInventorySlot(slotIndex,newKey){
+if(!Number.isInteger(slotIndex)||slotIndex<0||slotIndex>=P.order.length)return false;
+const oldKey=P.order[slotIndex];
+if(!oldKey||oldKey===newKey)return false;
+const x=P.p.x-Math.sin(P.yaw)*1.2,z=P.p.z-Math.cos(P.yaw)*1.2,y=gY({x,z,y:P.p.y});
+if(W[oldKey]){
+const oldWeapon=P.w[oldKey];
+if(!oldWeapon)return false;
+spawnItem(x,z,'w',{t:oldKey,r:oldWeapon.r,mag:oldWeapon.mag},y);
+P.w[oldKey]=null;
+}else if(HL[oldKey]){
+const count=Math.max(0,Math.floor(Number(P.heal[oldKey])||0));
+if(count>0)spawnItem(x,z,oldKey,{n:count},y);
+P.heal[oldKey]=0;
+}else return false;
+P.order[slotIndex]=newKey;
+return true;
+}
+function fullInventorySwap(newKey){
+const slotIndex=P.cur-1;
+if(!swapInventorySlot(slotIndex,newKey)){
+msg('持ち物が満杯です。入れ替えたいアイテムを2〜6キーで選んでから拾ってください（1はツルハシ）');
+return false;
+}
+return true;
+}
 function interact(){const it=nearest();if(it){const o=it.o;if(it.k==='chest'){const x=it.g.position.x,z=it.g.position.z,y=it.g.position.y;items.splice(items.indexOf(it),1);lids.push({lid:it.lid,t:0});for(let i=0;i<3;i++){rnd(x+R(-.3,.3),z+R(-.3,.3),1,y+.6);const q=items[items.length-1];q.vy=R(5,8);q.vx=R(-2.5,2.5);q.vz=R(-2.5,2.5)}snd(.2);beep(300);return}
-if(it.k==='w'){const c=P.w[o.t];if(!c||o.r>c.r){if(!c){if(P.order.length>=5){const ix=P.cur-1,hk=ix>=0?P.order[ix]:null;if(hk&&W[hk]){spawnItem(P.p.x+1.2,P.p.z,'w',{t:hk,r:P.w[hk].r});P.w[hk]=null;P.order[ix]=o.t}else{msg('インベントリがいっぱいです');return}}else P.order.push(o.t)}P.w[o.t]={r:o.r,mag:W[o.t].mag};msg(iname(it)+'を入手');if(P.cur===0)sel(P.order.indexOf(o.t)+1)}P.ammo[o.t]+=AMN[o.t]}
-else if(it.k==='ammo')P.ammo[o.t]+=o.n;else if(HL[it.k]){const h=HL[it.k],want=o.n||1;if(P.heal[it.k]>=h.max){msg(h.n+'はこれ以上持てません (最大'+h.max+')');return}if(!P.order.includes(it.k)){if(P.order.length>=5){msg('インベントリがいっぱいです');return}P.order.push(it.k)}const n=Math.min(want,h.max-P.heal[it.k]);P.heal[it.k]+=n;if(n<want){it.o.n=want-n;msg(h.n+' x'+n+' を入手 (満杯)');beep(600);return}msg(h.n+' x'+n+' を入手')}else P.mats+=o.n;drop(it);return}
+if(it.k==='w'){
+const c=P.w[o.t];
+if(!c||o.r>c.r){
+if(!c){
+if(P.order.length>=5){if(!fullInventorySwap(o.t))return}
+else P.order.push(o.t);
+}
+P.w[o.t]={r:o.r,mag:Number.isFinite(o.mag)?cl(o.mag,0,W[o.t].mag):W[o.t].mag};
+msg(iname(it)+'を入手');
+if(P.cur===0)sel(P.order.indexOf(o.t)+1);
+}
+P.ammo[o.t]+=AMN[o.t];
+}
+else if(it.k==='ammo')P.ammo[o.t]+=o.n;
+else if(HL[it.k]){
+const h=HL[it.k],want=o.n||1;
+if(P.heal[it.k]>=h.max){msg(h.n+'はこれ以上持てません (最大'+h.max+')');return}
+if(!P.order.includes(it.k)){
+if(P.order.length>=5){if(!fullInventorySwap(it.k))return}
+else P.order.push(it.k);
+}
+const n=Math.min(want,h.max-P.heal[it.k]);
+P.heal[it.k]+=n;
+if(n<want){it.o.n=want-n;msg(h.n+' x'+n+' を入手 (満杯)');beep(600);return}
+msg(h.n+' x'+n+' を入手');
+}else P.mats+=o.n;
+drop(it);return;}
 rc.set(cam.position,cam.getWorldDirection(fw));rc.far=5;const f=rc.intersectObjects(smesh)[0];if(f){const b=f.object.userData.b;if(b&&b.max&&P.mats>=10){const l=b.grp?b.grp.boxes:[b];if(l.some(q=>q.hp<q.max)){l.forEach(q=>q.hp=q.max);P.mats-=10;msg('修理した')}}}}
 // ---- game flow
 function finishMatch(win){if(NET.on&&NET.host){if(NET.matchEnded)return;NET.matchEnded=true;if(NET.r)NET.r.send({type:'matchEnd',win:!!win})}over(!!win)}function checkEnd(){enemies=bots.filter(b=>!b.dead&&b.team!==0).length;if(NET.on&&!NET.host)return;if(state!=='play'||NET.matchEnded)return;const peers=NET.on&&NET.r?NET.r.peers():[];const squadAlive=(P.alive&&!P.down)||peers.some(p=>!p.isMe&&p.presence&&p.presence.al===1);if(enemies===0&&squadAlive)finishMatch(true);else if(NET.on&&NET.host&&!squadAlive)finishMatch(false)}
