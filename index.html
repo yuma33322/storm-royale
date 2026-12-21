@@ -393,6 +393,9 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
   #adminOverlay .admin-tools button{flex:1}
 }
 
+
+#adminOverlay .admin-delete{border:1px solid #b66b65;background:linear-gradient(120deg,#813b3d,#5a292e);color:#ffe8e8;margin-left:5px}
+#adminOverlay .admin-delete:hover{filter:brightness(1.13)}
 </style></head><body>
 <div id="hud">
 <div id="flash" class="o"></div><div id="sv" class="o"></div><div id="scope" class="o"></div>
@@ -636,7 +639,7 @@ peers:()=>peers,onPeers:h=>{hs.push(h);return()=>{hs=hs.filter(x=>x!==h)}},onMes
 ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.t==='hello'){me=d.id;ws.send(JSON.stringify({t:'join',name}))}
 else if(d.t==='peers'){peers=d.list.map(x=>({peer:x.peer,isMe:x.peer===me,sameTab:x.peer===me,kind:'viewer',guest:false,by:null,presence:x.presence}));if(!done){done=true;res(room)}hs.forEach(h=>h({peers}))}
 else if(d.t==='game'){mhs.forEach(h=>h(d.payload,d.from))}};
-ws.onerror=()=>rej(new Error('ws'));ws.onclose=event=>{if(event.code===4403)showBannedScreen('このアカウントは利用停止です。')};setTimeout(()=>{if(!done)rej(new Error('timeout'))},10000)})}}}}
+ws.onerror=()=>rej(new Error('ws'));ws.onclose=event=>{if(event.code===4403)showBannedScreen('このアカウントは利用停止です。');else if(event.code===4404)handleDeletedAccount()};setTimeout(()=>{if(!done)rej(new Error('timeout'))},10000)})}}}}
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -858,6 +861,27 @@ function showBannedScreen(message){
   md=0;
   build=0;
 }
+let deletedAccountResetInProgress=false;
+function handleDeletedAccount(){
+  if(deletedAccountResetInProgress)return;
+  deletedAccountResetInProgress=true;
+  ACCOUNT.id='';ACCOUNT.token='';ACCOUNT.user=null;ACCOUNT.ready=null;
+  ACCOUNT.banned=false;ACCOUNT.banMessage='';
+  try{localStorage.removeItem('stormRoyaleAccount')}catch(_){}
+  if(document.exitPointerLock)document.exitPointerLock();
+  if(NET.r){try{NET.r.leave()}catch(_){}NET.r=null;}
+  NET.code='';NET.host=false;NET.on=0;NET.rm={};NET.botMap={};NET.matchEnded=false;
+  P.alive=0;md=0;build=0;state='menu';
+  ['lobby','friends','friendChatModal','adminOverlay','inv','end','bannedOverlay','downed'].forEach(id=>{
+    const element=document.getElementById(id);
+    if(element)element.style.display='none';
+  });
+  $('menu').style.display='flex';
+  const registration=ensureAccount();
+  $('registerTitle').textContent='アカウントを再登録';
+  $('registerDescription').textContent='以前のアカウントは削除されました。新しいユーザー名を登録して最初から始めてください。';
+  registration.catch(error=>console.warn('account re-registration:',error.message)).finally(()=>{deletedAccountResetInProgress=false;});
+}
 function copyPlayerId(){if(!ACCOUNT.id)return;const value=ACCOUNT.id;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(value).then(()=>msg('プレイヤーIDをコピーしました')).catch(()=>msg('ID: '+value));else msg('ID: '+value)}
 let friendReturn='menu';
 function openFriends(){friendReturn=NET.r?'lobby':'menu';$('menu').style.display='none';$('lobby').style.display='none';$('friends').style.display='flex';refreshFriends();}
@@ -872,7 +896,7 @@ async function inviteFriend(id){try{if(!ACCOUNT.token)await ensureAccount();if(!
 async function respondPartyInvite(id,accept){try{const d=await apiCall('/api/invites/respond',{inviteId:id,accept});if(accept&&d.code){$('friends').style.display='none';$('lobby').style.display='flex';$('lbtn').style.display='block';$('jc').value=d.code.toUpperCase();await joinParty(d.code,false)}await refreshFriends()}catch(e){$('friendStatus').textContent=e.message}}
 async function refreshFriends(){if(!$('friends'))return;try{await ensureAccount();$('myPlayerId').textContent=ACCOUNT.id;$('friendStatus').textContent='接続中 · プレイヤーIDを友達に共有できます。';const d=await apiCall('/api/friends');$('friendRequests').innerHTML=d.incoming.length?d.incoming.map(r=>'<div class="friend-row"><div class="who"><b>'+esc(r.fromName)+'</b><br><small>'+esc(r.from)+'</small></div><div class="friend-actions"><button onclick="respondFriendRequest(&quot;'+r.id+'&quot;,true)">承認</button><button onclick="respondFriendRequest(&quot;'+r.id+'&quot;,false)" style="background:#5b6573">拒否</button></div></div>').join(''):'<div class="friend-empty">届いた申請はありません。</div>';$('friendList').innerHTML=d.friends.length?d.friends.map(u=>friendRow(u,'<button onclick="openFriendChat(&quot;'+u.id+'&quot;)">チャット</button><button onclick="inviteFriend(&quot;'+u.id+'&quot;)">チームに招待</button><button onclick="removeFriend(&quot;'+u.id+'&quot;)" style="background:#5b6573">削除</button>')).join(''):'<div class="friend-empty">まだフレンドがいません。上の検索から追加できます。</div>';const inv=await apiCall('/api/invites');$('partyInvites').innerHTML=inv.invites.length?inv.invites.map(i=>'<div class="friend-row"><div class="who"><b>'+esc(i.fromName)+'</b><br><small>パーティコード '+esc(i.code.toUpperCase())+'</small></div><div class="friend-actions"><button onclick="respondPartyInvite(&quot;'+i.id+'&quot;,true)">参加</button><button onclick="respondPartyInvite(&quot;'+i.id+'&quot;,false)" style="background:#5b6573">拒否</button></div></div>').join(''):'<div class="friend-empty">新しい招待はありません。</div>'}catch(e){$('friendStatus').textContent='接続できません：'+e.message;$('myPlayerId').textContent='未接続'}}
 ensureAccount().then(()=>heartbeat()).catch(e=>{console.warn('account init:',e.message);if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message)});
-async function heartbeat(){try{await ensureAccount();await apiCall('/api/heartbeat',{})}catch(e){console.warn('heartbeat:',e.message);if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message)}}
+async function heartbeat(){try{await ensureAccount();await apiCall('/api/heartbeat',{})}catch(e){console.warn('heartbeat:',e.message);if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);else if(e.status===401)handleDeletedAccount()}}
 setInterval(heartbeat,20000);
 setInterval(()=>{if(ACCOUNT.token){if($('friends').style.display==='flex')refreshFriends();else apiCall('/api/invites').then(d=>{if(d.invites&&d.invites.length)msg('フレンドからパーティ招待が届いています。フレンドリストを確認！')}).catch(()=>{})}},7000);
 
@@ -1162,7 +1186,7 @@ let adminSessionToken='',adminOffset=0,adminHasMore=false,adminCommandBuffer='',
 function openAdminPanel(){const overlay=document.getElementById('adminOverlay');if(!overlay)return;overlay.style.display='flex';document.getElementById('adminLogin').style.display='block';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLoginError').textContent='';document.getElementById('adminPassword').value='';setTimeout(()=>document.getElementById('adminPassword').focus(),30)}
 async function closeAdminPanel(){const token=adminSessionToken;adminSessionToken='';if(token)fetch('/api/admin/logout',{method:'POST',headers:{'Authorization':'Bearer '+token}}).catch(()=>{});document.getElementById('adminOverlay').style.display='none'}
 async function adminLogin(){const errorBox=document.getElementById('adminLoginError'),password=document.getElementById('adminPassword').value;errorBox.textContent='';if(!password){errorBox.textContent='パスワードを入力してください。';return}try{await ensureAccount();const response=await fetch('/api/admin/login',{method:'POST',headers:accountHeaders(),body:JSON.stringify({password}),cache:'no-store'});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'管理者ログインに失敗しました。');adminSessionToken=data.token;document.getElementById('adminPassword').value='';document.getElementById('adminLogin').style.display='none';document.getElementById('adminDashboard').style.display='block';await adminLoadUsers(0)}catch(error){errorBox.textContent=error.message||'ログインできませんでした。'}}
-async function adminLoadUsers(offset){if(!adminSessionToken)return;adminOffset=Math.max(0,Number(offset)||0);const body=document.getElementById('adminUsers'),summary=document.getElementById('adminSummary');body.innerHTML='<tr><td colspan="4">読み込み中...</td></tr>';try{const term=document.getElementById('adminSearch').value.trim(),query=new URLSearchParams({offset:String(adminOffset)});if(term)query.set('q',term);const response=await fetch('/api/admin/users?'+query.toString(),{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'}),data=await response.json().catch(()=>({}));if(response.status===401){adminSessionToken='';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLogin').style.display='block';document.getElementById('adminLoginError').textContent='認証の有効期限が切れました。もう一度ログインしてください。';return}if(!response.ok)throw new Error(data.error||'ユーザー一覧を取得できませんでした。');const users=Array.isArray(data.users)?data.users:[];adminHasMore=!!data.hasMore;summary.textContent=(term?'検索結果':'登録ユーザー一覧')+' · このページ '+users.length+' 人'+(adminHasMore?' · 次のページがあります':'');body.innerHTML=users.length?users.map(user=>{const created=user.createdAt?new Date(user.createdAt).toLocaleString('ja-JP'):'不明';const state='<span class="'+(user.online?'admin-online':'admin-offline')+'">'+(user.online?'オンライン':'オフライン')+'</span>'+(user.banned?'<br><span style="color:#ff8c8c;font-weight:700">BAN中</span>':'');const isSelf=user.id===ACCOUNT.id;const action=isSelf?'<span style="color:#7fc8ff;font-weight:700">あなた（操作不可）</span>':(user.banned?'<button class="admin-unban" onclick="adminUnbanUser(&quot;'+esc(user.id)+'&quot;)">BAN解除</button>':'<button class="admin-ban" onclick="adminBanUser(&quot;'+esc(user.id)+'&quot;)">BAN</button>');return '<tr><td><b>'+esc(user.name||'Player')+'</b></td><td>'+esc(user.id||'')+'</td><td>'+esc(created)+'</td><td>'+state+'</td><td>'+action+(user.banned&&user.banReason?'<br><small>'+esc(user.banReason)+'</small>':'')+'</td></tr>'}).join(''):'<tr><td colspan="5">該当するユーザーはいません。</td></tr>';document.getElementById('adminPrev').disabled=adminOffset<=0;document.getElementById('adminNext').disabled=!adminHasMore;document.getElementById('adminPageLabel').textContent=(Math.floor(adminOffset/100)+1)+'ページ目'}catch(error){summary.textContent='エラー：'+(error.message||'取得に失敗しました');body.innerHTML='<tr><td colspan="5">ユーザー一覧を表示できません。</td></tr>'}}
+async function adminLoadUsers(offset){if(!adminSessionToken)return;adminOffset=Math.max(0,Number(offset)||0);const body=document.getElementById('adminUsers'),summary=document.getElementById('adminSummary');body.innerHTML='<tr><td colspan="4">読み込み中...</td></tr>';try{const term=document.getElementById('adminSearch').value.trim(),query=new URLSearchParams({offset:String(adminOffset)});if(term)query.set('q',term);const response=await fetch('/api/admin/users?'+query.toString(),{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'}),data=await response.json().catch(()=>({}));if(response.status===401){adminSessionToken='';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLogin').style.display='block';document.getElementById('adminLoginError').textContent='認証の有効期限が切れました。もう一度ログインしてください。';return}if(!response.ok)throw new Error(data.error||'ユーザー一覧を取得できませんでした。');const users=Array.isArray(data.users)?data.users:[];adminHasMore=!!data.hasMore;summary.textContent=(term?'検索結果':'登録ユーザー一覧')+' · このページ '+users.length+' 人'+(adminHasMore?' · 次のページがあります':'');body.innerHTML=users.length?users.map(user=>{const created=user.createdAt?new Date(user.createdAt).toLocaleString('ja-JP'):'不明';const state='<span class="'+(user.online?'admin-online':'admin-offline')+'">'+(user.online?'オンライン':'オフライン')+'</span>'+(user.banned?'<br><span style="color:#ff8c8c;font-weight:700">BAN中</span>':'');const isSelf=user.id===ACCOUNT.id;const action=isSelf?'<span style="color:#7fc8ff;font-weight:700">あなた（操作不可）</span>':(user.banned?'<button class="admin-unban" onclick="adminUnbanUser(&quot;'+esc(user.id)+'&quot;)">BAN解除</button>':'<button class="admin-ban" onclick="adminBanUser(&quot;'+esc(user.id)+'&quot;)">BAN</button>')+(isSelf?'':'<button class="admin-delete" onclick="adminDeleteUser(&quot;'+esc(user.id)+'&quot;)">削除</button>');return '<tr><td><b>'+esc(user.name||'Player')+'</b></td><td>'+esc(user.id||'')+'</td><td>'+esc(created)+'</td><td>'+state+'</td><td>'+action+(user.banned&&user.banReason?'<br><small>'+esc(user.banReason)+'</small>':'')+'</td></tr>'}).join(''):'<tr><td colspan="5">該当するユーザーはいません。</td></tr>';document.getElementById('adminPrev').disabled=adminOffset<=0;document.getElementById('adminNext').disabled=!adminHasMore;document.getElementById('adminPageLabel').textContent=(Math.floor(adminOffset/100)+1)+'ページ目'}catch(error){summary.textContent='エラー：'+(error.message||'取得に失敗しました');body.innerHTML='<tr><td colspan="5">ユーザー一覧を表示できません。</td></tr>'}}
 function adminSearchUsers(){adminLoadUsers(0)}
 document.getElementById('adminSearch').addEventListener('keydown',event=>{if(event.key==='Enter')adminSearchUsers()});
 
@@ -1184,6 +1208,28 @@ async function adminUnbanUser(playerId){
   if(!confirm(playerId+' のBANを解除しますか？'))return;
   try{await adminAction('/api/admin/unban',playerId,'');await adminLoadUsers(adminOffset);document.getElementById('adminSummary').textContent='BANを解除しました。'}
   catch(error){document.getElementById('adminSummary').textContent='エラー：'+error.message}
+}
+async function adminDeleteUser(playerId){
+  if(playerId===ACCOUNT.id){
+    document.getElementById('adminSummary').textContent='管理者自身のアカウントは削除できません。';
+    return;
+  }
+  if(!confirm(playerId+' のアカウントを完全に削除しますか？\nユーザー名・フレンド・申請・招待・チャット履歴などの関連データも削除され、元に戻せません。')){
+    return;
+  }
+  const typed=prompt('誤操作防止のため、削除するプレイヤーIDをそのまま入力してください。', '');
+  if(typed===null)return;
+  if(typed.trim().toUpperCase()!==playerId){
+    document.getElementById('adminSummary').textContent='プレイヤーIDが一致しないため、削除を中止しました。';
+    return;
+  }
+  try{
+    await adminAction('/api/admin/delete',playerId,'');
+    await adminLoadUsers(adminOffset);
+    document.getElementById('adminSummary').textContent='アカウントを完全に削除しました。関連データも消去済みです。本人は新しいユーザー名で最初から登録できます。';
+  }catch(error){
+    document.getElementById('adminSummary').textContent='エラー：'+error.message;
+  }
 }
 let activeChatFriendId='',activeChatFriendName='',chatLoadBusy='',chatViewVersion=0;
 async function openFriendChat(playerId){
