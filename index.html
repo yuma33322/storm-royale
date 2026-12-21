@@ -901,7 +901,8 @@ let reservedSpot=false;for(const p of reserved)if(Math.hypot(x-p[0],z-p[1])<28)r
 const px=x+R(-4,4),pz=z+R(-4,4);
 if(pz<-132){
 if(Math.random()<.18)house(px,pz,R(9,12),R(9,12),false,0);
-else if(Math.random()<.7)rockCluster(px,pz,R(.8,1.4));
+else if(Math.random()<.65)rockCluster(px,pz,R(.8,1.4));
+else tree(px,pz);
 continue;
 }
 let chance=.36;
