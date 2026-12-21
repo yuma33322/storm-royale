@@ -396,7 +396,7 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 
 #adminOverlay .admin-delete{border:1px solid #b66b65;background:linear-gradient(120deg,#813b3d,#5a292e);color:#ffe8e8;margin-left:5px}
 #adminOverlay .admin-delete:hover{filter:brightness(1.13)}
-#buildHud{display:none;position:absolute;left:50%;bottom:91px;transform:translateX(-50%);min-width:min(520px,94vw);padding:10px 12px;background:linear-gradient(135deg,#101a27ed,#070e18ed);border:1px solid #8da7ba88;border-radius:12px;box-shadow:0 8px 28px #0009;box-sizing:border-box;flex-direction:column;gap:8px;text-align:center;pointer-events:none}
+#buildHud{display:none;position:absolute;left:50%;bottom:126px;transform:translateX(-50%);min-width:min(520px,94vw);padding:10px 12px;background:linear-gradient(135deg,#101a27ed,#070e18ed);border:1px solid #8da7ba88;border-radius:12px;box-shadow:0 8px 28px #0009;box-sizing:border-box;flex-direction:column;gap:8px;text-align:center;pointer-events:none}
 #buildHud .build-head{display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:12px;font-weight:900;letter-spacing:1px;color:#d9efff}
 #buildHud .build-wood{color:#f3c58a;font-size:12px;letter-spacing:0}
 #buildHud .build-parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -404,17 +404,17 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #buildHud .build-part.active{border:2px solid #8be1ff;background:#1b4961;color:#fff;padding:7px 3px;box-shadow:inset 0 0 14px #48bfff35}
 #buildHud .build-part small{display:block;font-size:9px;color:#91a6bb;font-weight:600}
 #buildHud .build-help{font-size:10px;color:#a6b9ca;line-height:1.5}
-#hud.building #slots,#hud.building #ammo{display:none}
-#cross.build-ok{border-color:#64f0a0!important}
+#hud.building #ammo{display:none}
+#resources{left:50%;bottom:84px;z-index:5;transform:translateX(-50%);padding:3px 10px;border:1px solid #ffffff35;border-radius:5px;background:#07111dcc;color:#e7d5b4;font-size:11px;font-weight:800;letter-spacing:.3px;text-shadow:0 1px 3px #000;white-space:nowrap}\n#cross.build-ok{border-color:#64f0a0!important}
 #cross.build-ng{border-color:#ff6666!important}
-@media(max-width:520px){#buildHud{bottom:84px;min-width:94vw;padding:8px 7px}#buildHud .build-part{font-size:10px;padding:7px 2px}}
+@media(max-width:520px){#buildHud{bottom:116px;min-width:94vw;padding:8px 7px}#buildHud .build-part{font-size:10px;padding:7px 2px}}
 .main-settings-button{width:100%;margin:12px 0 8px;padding:12px 14px;border:1px solid #466078;background:#182b3d;color:#eaf6ff;font-weight:800;cursor:pointer;border-radius:9px}.key-settings-overlay{position:fixed;inset:0;z-index:10000;background:#050b13ef;display:flex;align-items:center;justify-content:center;padding:18px}.key-settings-panel{width:min(760px,96vw);max-height:90vh;overflow:auto;background:#122235;border:1px solid #42627c;border-radius:16px;padding:22px;color:#eaf3fc}.key-settings-panel header,.key-settings-panel footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.key-settings-panel header{border-bottom:1px solid #31475a;padding-bottom:14px}.key-settings-panel h2{margin:5px 0;font-size:24px}.key-settings-panel p{color:#a9bdcf;font-size:13px;line-height:1.7}.key-settings-panel button{cursor:pointer;border:1px solid #45627b;background:#1b3449;color:#eaf3fc;border-radius:8px;padding:9px 13px;font-weight:700}.key-bind-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.key-bind-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#0c1a28;border:1px solid #263e52;border-radius:8px;font-size:13px}.key-bind-row button{min-width:96px;color:#8ed5ff}.key-bind-row button.waiting{background:#6a4c16;color:#fff1bd}#keyBindStatus{font-size:12px;color:#91c9e8}@media(max-width:600px){.key-bind-rows{grid-template-columns:1fr}}</style></head><body>
 <div id="hud">
 <div id="flash" class="o"></div><div id="sv" class="o"></div><div id="scope" class="o"></div>
 <div id="cross" class="o"></div>
 <div id="top" class="o"></div><canvas id="mini" class="o" width="150" height="150"></canvas><canvas id="snd" class="o" width="440" height="440"></canvas><div id="kbox" class="o"></div>
 <div id="bars" class="o"><div class="bar"><i id="sh" style="background:#3af"></i></div><div class="bar"><i id="hp" style="background:#4d4"></i></div></div>
-<div id="ammo" class="o"></div><div id="slots" class="o"></div>
+<div id="ammo" class="o"></div><div id="resources" class="o">資材　🪵 木材 <b>300</b></div><div id="slots" class="o"></div>
 <div id="msg" class="o"></div><div id="prompt" class="o"></div><div id="usebar" class="o"><i></i></div>
 <div id="buildHud" class="o"><div class="build-head"><span>BUILD MODE / グリッド建築</span><span class="build-wood" id="buildWood">木材 300</span></div><div class="build-parts" id="buildParts"></div><div class="build-help" id="buildHelp">Z モード終了　1 壁　2 階段　3 床　4 屋根　T 回転　左クリック 設置</div></div>
 </div><div id="downed" class="o"></div>
@@ -1677,7 +1677,7 @@ document.addEventListener('keydown',captureKeyBinding,true);
 // ---- input
 addEventListener('keydown',e=>{const c=canonicalKey(e.code);keys[c]=1;if(c==='Space'&&!e.repeat)jumpPressed=true;if(['Tab','Space','ControlLeft'].includes(c))e.preventDefault();if(c==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
 if(c==='KeyZ'&&!e.repeat){toggleBuildMode();e.preventDefault();return}
-if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat)placeBuildType('stair');else if(c==='KeyC'&&!e.repeat)placeBuildType('floor');else if(c==='KeyV'&&!e.repeat)placeBuildType('roof');else if(c==='Escape')toggleBuildMode();else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);return}
+if(buildMode){if(c==='KeyT'&&!e.repeat)rotateBuild();else if(c==='KeyR'&&!e.repeat)placeBuildType('stair');else if(c==='KeyC'&&!e.repeat)placeBuildType('floor');else if(c==='KeyV'&&!e.repeat)placeBuildType('roof');else if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6'&&!e.repeat){sel(+c[5]-1);toggleBuildMode()}else if(['KeyE','KeyQ','Space','KeyF'].includes(c)&&!e.repeat){toggleBuildMode();if(c==='KeyF'&&!nearestDownedFriend())interact()}else if(c==='Escape')toggleBuildMode();return}
 if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);else if(c==='KeyR')reload();else if(c==='KeyF'){if(!nearestDownedFriend())interact()}});
 addEventListener('keyup',e=>{keys[canonicalKey(e.code)]=0;if(canonicalKey(e.code)==='KeyF'&&P.reviveTarget){P.reviveTarget='';P.reviveT=0;if(NET.on&&NET.r)NET.r.presence({rvTo:null,rv:0})}});
 addEventListener('wheel',e=>{
@@ -1743,7 +1743,7 @@ if(P.down)return;if(!buildMode&&(md||keys.KeyE)&&locked+drag>=0)fire();
 function hud(){buildHudUpdate();const c=curW();drawSnd2();$('kbox').innerHTML='<div style="font-size:11px;opacity:.8">キル</div>'+kills+(NET.on?'<div style="font-size:11px;opacity:.8">PARTY '+NET.code.toUpperCase()+'</div>':'');const cz=Math.max(8,2*(P.sprd||.004)*(innerHeight/2)/Math.tan(cam.fov*Math.PI/360)),ce=$('cross');crossR=cz/2;ce.style.width=ce.style.height=cz+'px';ce.style.margin=-cz/2+'px';$('usebar').style.display=P.use>0?'block':'none';if(P.use>0)$('usebar').firstChild.style.width=(1-P.use/P.ut)*100+'%';$('hp').style.width=P.hp+'%';$('sh').style.width=P.sh+'%';$('downed').style.display=P.down?'block':'none';$('downed').textContent=P.down?'DOWNED　蘇生待ち '+Math.max(0,Math.ceil(P.downTimer))+'秒　/　味方が近くでF長押し':'';
 $('top').innerHTML='生存: '+(bots.filter(b=>!b.dead).length+(P.alive?1:0))+' / '+total+'<br>キル: '+kills+'<br>'+(S.st==='wait'?'ストーム縮小まで ':'縮小中 ')+Math.max(0,Math.ceil((S.st==='wait'?PH[Math.min(S.i,4)][0]:PH[Math.min(S.i,4)][1])-S.t))+'s';
 $('ammo').innerHTML=c?c.w.mag+' / '+P.ammo[c.k]+'<div style="font-size:14px;color:#'+RA[c.w.r].c.toString(16).padStart(6,'0')+'">'+RA[c.w.r].n+' '+c.d.n+(P.rl>0?' (リロード)':'')+'</div>':HL[ck()]?'<div style="font-size:16px">'+HL[ck()].n+' x'+P.heal[ck()]+(P.use>0?' 使用中...':' (Eで使用)')+'</div>':'';
-if(hudT<=0){hudT=.1;let h='';CK.forEach((k,i)=>{let t=['ツルハシ','','','','','回復'][i],col='#555';if(W[k]){const w=P.w[k];t=w?RA[w.r].n+'<br>'+W[k].n:'---';if(w)col='#'+RA[w.r].c.toString(16).padStart(6,'0')}else if(k==='heal')t='回復<br>薬'+P.heal.med+' 盾'+P.heal.shd;h+='<div class="sl'+(P.cur===i?' on':'')+'" style="border-bottom-color:'+col+'">'+(i+1)+' '+t+'</div>'});$('slots').innerHTML=slotsHTML();
+if(hudT<=0){hudT=.1;let h='';CK.forEach((k,i)=>{let t=['ツルハシ','','','','','回復'][i],col='#555';if(W[k]){const w=P.w[k];t=w?RA[w.r].n+'<br>'+W[k].n:'---';if(w)col='#'+RA[w.r].c.toString(16).padStart(6,'0')}else if(k==='heal')t='回復<br>薬'+P.heal.med+' 盾'+P.heal.shd;h+='<div class="sl'+(P.cur===i?' on':'')+'" style="border-bottom-color:'+col+'">'+(i+1)+' '+t+'</div>'});$('slots').innerHTML=slotsHTML();$('resources').innerHTML='資材　🪵 木材 <b>'+Math.floor(P.wood)+'</b>';
 
 const it=nearest(),pc=it&&it.k==='w'?'#'+RA[it.o.r].c.toString(16).padStart(6,'0'):'#ffe066';$('prompt').innerHTML=it?'<span style="background:#000a;padding:6px 14px;border-radius:6px;border:2px solid '+pc+'">[F] <b style="color:'+pc+'">'+iname(it)+'</b></span>':'';
 if(inv)$('inv').innerHTML=invHTML();else void '<h1>インベントリ</h1><div>'+WK.map(k=>W[k].n+': '+(P.w[k]?RA[P.w[k].r].n+' 弾 '+P.w[k].mag+'/'+P.ammo[k]:'なし (予備弾 '+P.ammo[k]+')')).join('<br>')+'</div><div>メディキット x'+P.heal.med+' / シールド x'+P.heal.shd+'</div><div>HP '+Math.ceil(P.hp)+' / シールド '+Math.ceil(P.sh)+'</div><div style="opacity:.7">Tabで閉じる</div>'}
