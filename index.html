@@ -222,7 +222,7 @@ else{c.beginPath();c.ellipse(px-r*.25,py-r*.15,r*.2,r*.35,0,0,7);c.fill();c.begi
 function updSpread(dt){const c=curW();if(!c){P.sprd=.004;return}P.bloom=Math.max(0,(P.bloom||0)-dt*.08);
 const tg=c.d.sp*(ads?(c.k==='sn'?.1:.5):2)*(P.crouch?.8:1)*(P.mv?1.35:1)*(P.air||!P.ground?1.5:1)+P.bloom*(ads?.4:1),cur=P.sprd||tg;P.sprd=cur+(tg-cur)*Math.min(1,dt*(tg<cur?9:16))}
 function tracer(a,b,c=0xffee88){const g=new T.BufferGeometry().setFromPoints([a,b]),l=new T.Line(g,new T.LineBasicMaterial({color:c}));scene.add(l);setTimeout(()=>{scene.remove(l);g.dispose()},60)}
-function hurt(d){if(!P.alive)return;if(P.down){P.downTimer-=Math.max(.5,d*.08);if(P.downTimer<=0)die(true);return}if(P.sh>0){const a=Math.min(P.sh,d);P.sh-=a;d-=a}P.hp-=d;$('flash').style.opacity=.7;if(P.hp<=0)die(0)}
+function hurt(d){if(!P.alive||P.down)return;if(P.sh>0){const a=Math.min(P.sh,d);P.sh-=a;d-=a}P.hp-=d;$('flash').style.opacity=.7;if(P.hp<=0)die(0)}
 // ---- weapons viewmodel
 const vm=new T.Group(),gun=new T.Group(),fl=new T.Mesh(new T.SphereGeometry(.07,6,6),new T.MeshBasicMaterial({color:0xffdd55}));
 fl.position.set(0,0,-.35);fl.visible=false;gun.add(fl);vm.add(gun);cam.add(vm);
@@ -306,7 +306,7 @@ const fr=NET.on?NET.r.peers().filter(p=>!p.isMe&&p.kind==='viewer'):[];for(let i
 P.p.set(SR(-120,120)+R(-4,4),H(0,0)+130,SR(-80,120)+R(-4,4));bots.filter(b=>b.ally&&!b.remote).forEach(b=>b.p.set(P.p.x,0,P.p.z));
 state='play';checkEnd();ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();msg('降下中！ WASDで着地点を調整');last=performance.now();loop()}
 // ---- input
-addEventListener('keydown',e=>{keys[e.code]=1;if(['Tab','Space','ControlLeft'].includes(e.code))e.preventDefault();if(e.code==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;
+addEventListener('keydown',e=>{keys[e.code]=1;if(['Tab','Space','ControlLeft'].includes(e.code))e.preventDefault();if(e.code==='Tab'){inv=!inv;$('inv').style.display=inv?'flex':'none'}if(state!=='play')return;if(P.down)return;
 const c=e.code;if(c.startsWith('Digit')&&c[5]>='1'&&c[5]<='6')sel(+c[5]-1);else if(c==='KeyR')reload();else if(c==='KeyB'){build=!build}
 else if(c==='KeyZ'||c==='KeyX'||c==='KeyC'||c==='KeyV'){bp={KeyZ:'wall',KeyX:'floor',KeyC:'stair',KeyV:'roof'}[c];build=1}else if(c==='KeyF'){if(!nearestDownedFriend())interact()}else if(c==='KeyE'&&build)place()});
 addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='KeyF'&&P.reviveTarget){P.reviveTarget='';P.reviveT=0;if(NET.on&&NET.r)NET.r.presence({rvTo:null,rv:0})}});
