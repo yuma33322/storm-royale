@@ -647,23 +647,30 @@ const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),R=(a,b)=>a+Math.random()*(b-a),cl=
 function H(x,z){const t=cl((-z-100)/70,0,1);return t*t*(3-2*t)*Math.max(0,22+14*Math.sin(x*.03+1)*Math.cos(z*.04)+8*Math.sin(x*.07+z*.05)+6*Math.sin(x*.13)*Math.sin(z*.11))}
 const scene=new T.Scene();scene.background=new T.Color(0xbfe0ff);scene.fog=new T.Fog(0xcfe6ff,110,460);
 const cam=new T.PerspectiveCamera(75,innerWidth/innerHeight,.1,700);scene.add(cam);
-const ren=new T.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.shadowMap.enabled=true;document.body.prepend(ren.domElement);
+const ren=new T.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.25));ren.shadowMap.enabled=true;document.body.prepend(ren.domElement);
 scene.add(new T.HemisphereLight(0xcfe8ff,0x66885a,1));
 const sky=new T.Mesh(new T.SphereGeometry(600,24,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,vertexShader:'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float h;void main(){vec3 a=vec3(.8,.92,1.),b=vec3(.18,.48,.92);gl_FragColor=vec4(mix(a,b,pow(clamp(h,0.,1.),.55)),1.);}'}));scene.add(sky);
 for(let i=0;i<30;i++){const c=new T.Group();for(let j=0;j<5;j++){const s=new T.Mesh(new T.SphereGeometry(R(8,16),8,6),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,fog:false}));s.position.set(j*12+R(-3,3),R(-2,2),R(-6,6));s.scale.y=.45;c.add(s)}c.position.set(R(-450,450),R(150,230),R(-450,450));scene.add(c)}
-const sun=new T.DirectionalLight(0xfff0d0,.9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=sc.bottom=-70;sc.right=sc.top=70;sc.far=300;scene.add(sun,sun.target);
+const sun=new T.DirectionalLight(0xfff0d0,.9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);const sc=sun.shadow.camera;sc.left=sc.bottom=-70;sc.right=sc.top=70;sc.far=300;scene.add(sun,sun.target);
 {const g=new T.PlaneGeometry(500,500,150,150);g.rotateX(-Math.PI/2);const p=g.attributes.position,c=[];
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),y=H(x,z);p.setY(i,y);let k;
 if(y>30)k=[.95,.95,1];else if(y>14)k=[.5,.5,.52];else if(y>2)k=[.42,.4,.34];else if(Math.hypot(x,z)<70)k=[.46,.46,.48];else if(x<-70)k=[.12,.42,.16];else k=[.36,.68,.2];
 const n=R(-.03,.03);c.push(k[0]+n,k[1]+n,k[2]+n)}
 g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();const m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true}));m.receiveShadow=true;scene.add(m)}
 const mats={},mat=c=>mats[c]||(mats[c]=new T.MeshLambertMaterial({color:c}));
+const boxGeoCache=new Map();
+function boxGeometry(w,h,d){
+const key=[w,h,d].map(v=>Math.round(v*1000)/1000).join('|');
+let g=boxGeoCache.get(key);
+if(!g){g=new T.BoxGeometry(w,h,d);boxGeoCache.set(key,g)}
+return g;
+}
 const solids=[],smesh=[],bucket=new Map(),K=16;
 function cells(b,f){for(let i=Math.floor(b.x0/K);i<=Math.floor(b.x1/K);i++)for(let j=Math.floor(b.z0/K);j<=Math.floor(b.z1/K);j++)f(i+','+j)}
 function addBox(x,y,z,w,h,d,col,o={}){
 const material=mat(col);
 if(material.side!==T.DoubleSide){material.side=T.DoubleSide;material.needsUpdate=true}
-const m=new T.Mesh(new T.BoxGeometry(w,h,d),material);m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;scene.add(m);
+const m=new T.Mesh(boxGeometry(w,h,d),material);m.position.set(x,y+h/2,z);m.castShadow=!!o.castShadow;m.receiveShadow=!!o.receiveShadow;scene.add(m);
 const b={m,x0:x-w/2,x1:x+w/2,y0:y,y1:y+h,z0:z-d/2,z1:z+d/2,hp:o.hp||0,max:o.hp||0,grp:o.grp,tree:o.tree};m.userData.b=b;solids.push(b);smesh.push(m);
 cells(b,k=>{if(!bucket.has(k))bucket.set(k,new Set());bucket.get(k).add(b)});return b}
 function rmBox(b){scene.remove(b.m);if(b.ex)scene.remove(b.ex);solids.splice(solids.indexOf(b),1);smesh.splice(smesh.indexOf(b.m),1);cells(b,k=>bucket.get(k).delete(b))}
@@ -693,7 +700,7 @@ function gY(p){let g=H(p.x,p.z);for(const b of near(p.x,p.z))if(ov(p,b)&&b.y1<=p
 function stp(p,dx,dz,hg){for(const ax of[0,1]){const d=ax?dz:dx;if(!d)continue;if(ax)p.z+=d;else p.x+=d;const b=hits(p,hg);
 if(b){let ok=0;if(b.y1-p.y<=.7){const o=p.y;p.y=b.y1;if(hits(p,hg))p.y=o;else ok=1}if(!ok){if(ax)p.z-=d;else p.x-=d}}}}
 // ---- world
-function tree(x,z){const y=H(x,z),b=addBox(x,y-.4,z,.8,4.4,.8,0x6b4423,{hp:8,tree:1});const l=new T.Group(),cc=[0x2f8a3a,0x3a9a44,0x45aa4e][Math.floor(Math.random()*3)];[[2.8,4,5],[2.2,3.6,8],[1.5,3,10.5]].forEach(q=>{const c=new T.Mesh(new T.ConeGeometry(q[0],q[1],8),mat(cc));c.position.y=q[2]-4.4;c.castShadow=true;l.add(c)});l.position.set(x,y+4.4,z);scene.add(l);b.ex=l}
+function tree(x,z){const y=H(x,z),b=addBox(x,y-.4,z,.8,4.4,.8,0x6b4423,{hp:8,tree:1});const l=new T.Group(),cc=[0x2f8a3a,0x3a9a44,0x45aa4e][Math.floor(Math.random()*3)];[[2.8,4,5],[2.2,3.6,8],[1.5,3,10.5]].forEach(q=>{const c=new T.Mesh(new T.ConeGeometry(q[0],q[1],8),mat(cc));c.position.y=q[2]-4.4;c.castShadow=false;l.add(c)});l.position.set(x,y+4.4,z);scene.add(l);b.ex=l}
 const items=[],flying=[],lids=[];
 function bq(g,w,h,d,x,y,z,c){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=true;g.add(m);return m}
 function gunParts(g,k,rcol,hands){const B=(...a)=>bq(g,...a),dk=0x2b2f36,gr=0x555b66;
@@ -717,13 +724,13 @@ if(k==='w'||k==='chest'){const bc=k==='chest'?0xffcc22:col,bm=new T.Mesh(new T.C
 g.position.set(x,y,z);scene.add(g);const it={g,k,o,m,lid,by:m.position.y};items.push(it);if(NET.on&&NET.host&&state==='play'&&NET.r&&k!=='chest')NET.r.send({type:'drop',x:+x.toFixed(2),z:+z.toFixed(2),y:+y.toFixed(2),kind:k,item:o});return it}
 function rnd(x,z,boost=0,y){const r=Math.random();if(r<.35)spawnItem(x,z,'w',{t:WK[Math.floor(Math.random()*4)],r:rar(boost)},y);else if(r<.65){const t=WK[Math.floor(Math.random()*4)];spawnItem(x,z,'ammo',{t,n:AMN[t]},y)}else if(r<.73)spawnItem(x,z,'med',{n:1},y);else if(r<.83)spawnItem(x,z,'mini',{n:2},y);else if(r<.9)spawnItem(x,z,'big',{n:1},y);else spawnItem(x,z,'big',{n:1},y)}
 function detailBox(x,y,z,w,h,d,col,rz=0){
-const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(col));m.position.set(x,y+h/2,z);m.rotation.z=rz;m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+const m=new T.Mesh(boxGeometry(w,h,d),mat(col));m.position.set(x,y+h/2,z);m.rotation.z=rz;m.castShadow=false;m.receiveShadow=false;scene.add(m);return m;
 }
 function detailCylinder(x,y,z,rTop,rBottom,h,col,segments=10){
-const m=new T.Mesh(new T.CylinderGeometry(rTop,rBottom,h,segments),mat(col));m.position.set(x,y+h/2,z);m.castShadow=true;scene.add(m);return m;
+const m=new T.Mesh(new T.CylinderGeometry(rTop,rBottom,h,segments),mat(col));m.position.set(x,y+h/2,z);m.castShadow=false;m.receiveShadow=false;scene.add(m);return m;
 }
 function detailSphere(x,y,z,r,col){
-const m=new T.Mesh(new T.SphereGeometry(r,8,6),mat(col));m.position.set(x,y,z);m.castShadow=true;scene.add(m);return m;
+const m=new T.Mesh(new T.SphereGeometry(r,8,6),mat(col));m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=false;scene.add(m);return m;
 }
 function house(x,z,w,d,loot=true,style=-1){
 const palettes=[
@@ -738,48 +745,29 @@ const palettes=[
 ];
 const p=palettes[Math.floor(Math.random()*palettes.length)],v=style<0?Math.floor(Math.random()*5):style;
 const y=H(x,z)-.3,hh=v===2?6.4:4.3,t=.4;
-wallDoorZ(x,y,z+d/2,w,hh,t,p.wall,3.2,3.2);
-wallDoorZ(x,y,z-d/2,w,hh,t,p.wall,3.2,3.2);
-wallWindowX(x-w/2,y,z,d,hh,t,p.wall,1.5,1.45,1.3);
-wallWindowX(x+w/2,y,z,d,hh,t,p.wall,1.5,1.45,1.3);
-detailBox(x,y+.25,z,w+.16,.18,d+.16,p.trim);
-detailBox(x,y+hh-.28,z,w+.2,.2,d+.2,p.trim);
-detailBox(x,y+.05,z+d/2+.22,1.35,2.5,.12,p.accent);
-if(v===1||v===4){
-addBox(x,y+hh,z,w+.65,.42,d+.65,p.roof,{hp:260});
+// An open passage is kept at the front; there is no door model or door-frame detail.
+wallDoorZ(x,y,z+d/2,w,hh,t,p.wall,3.1,2.8);
+addBox(x,y,z-d/2,w,hh,t,p.wall);
+addBox(x-w/2,y,z,t,hh,d,p.wall);
+addBox(x+w/2,y,z,t,hh,d,p.wall);
+addBox(x,y+.12,z,w,.24,d,p.trim);
+// Flat window panels avoid extra cut-out wall pieces.
 for(const side of[-1,1]){
-detailBox(x+side*(w/2-.15),y+hh+.35,z,w*.16,.7,.35,p.trim);
-detailBox(x,y+hh+.35,z+side*(d/2-.15),w+.2,.7,.35,p.trim);
+detailBox(x+side*(w/2+.22),y+1.55,z,.08,1.25,1.65,0x82b8ca);
+detailBox(x+side*(w/2+.27),y+1.55,z,.07,.1,1.82,p.trim);
 }
-detailBox(x+w*.22,y+hh+.42,z-d*.17,1.8,.9,1.4,0x56616b);
-detailBox(x-w*.2,y+hh+.42,z+d*.16,1.4,.75,1.1,0x66727a);
+for(const side of[-1,1])detailBox(x+side*w*.22,y+1.65,z+d/2+.22,1.45,1.2,.07,0x82b8ca);
+if(v===1||v===4){
+addBox(x,y+hh,z,w+.45,.38,d+.45,p.roof,{hp:260});
+detailBox(x,y+hh+.25,z,w*.35,.45,.32,p.accent);
 }else if(v===3){
-const roof=new T.Mesh(new T.BoxGeometry(w+1,.28,d+1),mat(p.roof));roof.position.set(x,y+hh+1.05,z);roof.rotation.z=.16;roof.castShadow=true;scene.add(roof);
-detailBox(x,y+hh+.1,z,w+.5,.2,d+.5,p.trim);
+const roof=new T.Mesh(boxGeometry(w+1,.28,d+1),mat(p.roof));
+roof.position.set(x,y+hh+1.05,z);roof.rotation.z=.16;scene.add(roof);
 }else{
 const mx=Math.max(w,d),cg=new T.ConeGeometry(mx*.72+.45,v===2?3.2:2.8,4);cg.rotateY(Math.PI/4);
-const rf=new T.Mesh(cg,mat(p.roof));rf.scale.set((w+.6)/(mx+.6),1,(d+.6)/(mx+.6));rf.position.set(x,y+hh+1.6,z);rf.castShadow=true;rf.material.side=T.DoubleSide;rf.material.needsUpdate=true;scene.add(rf);smesh.push(rf);
+const rf=new T.Mesh(cg,mat(p.roof));rf.scale.set((w+.6)/(mx+.6),1,(d+.6)/(mx+.6));rf.position.set(x,y+hh+1.6,z);rf.castShadow=false;rf.material.side=T.DoubleSide;rf.material.needsUpdate=true;scene.add(rf);smesh.push(rf);
 }
-const glassMat=new T.MeshBasicMaterial({color:0x9fd8ff,transparent:true,opacity:.35,side:T.DoubleSide});
-for(const side of[-1,1]){
-const pane=new T.Mesh(new T.BoxGeometry(.08,1.2,1.38),glassMat);pane.position.set(x+side*(w/2+.04),y+2.05,z);scene.add(pane);smesh.push(pane);
-detailBox(x+side*(w/2+.12),y+1.42,z,1.7,.12,.18,p.trim);
-detailBox(x+side*(w/2+.12),y+2.72,z,1.7,.12,.18,p.trim);
-if(v===2){
-for(const zz of[-d*.25,d*.25]){
-detailBox(x+side*(w/2+.08),y+4.45,z+zz,1.25,1.05,.1,0x83b7c8);
-detailBox(x+side*(w/2+.16),y+3.9,z+zz,1.45,.12,.16,p.trim);
-}
-}
-}
-if(v===0||v===3){
-detailBox(x,y+hh+1.3,z-d*.22,.8,1.4,.8,0x8b8278);
-}else if(v===4){
-detailBox(x,y+hh+.55,z,w*.55,.18,.18,p.accent);
-}
-if(v===2){
-detailBox(x,y+hh*.62,z+d/2+.18,w*.7,.35,.5,p.accent);
-}
+if(v===0||v===3)detailBox(x,y+hh+1.15,z-d*.22,.65,1.15,.65,0x8b8278);
 if(loot){spawnItem(x-w/2+1.5,z-d/2+1.5,'chest');rnd(x+1,z-1);if(Math.random()<.45)rnd(x-2,z)}
 }
 function twoStoryHouse(x,z,w=13,d=15,loot=false){
@@ -792,32 +780,16 @@ const palettes=[
 {wall:0xe0c18c,roof:0x805c37,trim:0xf6e4ba,accent:0xd17b36}
 ];
 const p=palettes[Math.floor(Math.random()*palettes.length)];
-const ground=H(x,z),base=ground-.3,t=.38,firstH=3.15,secondH=2.95;
+const ground=H(x,z),base=ground-.3,firstH=3.15,secondH=2.95,t=.38;
 const floorY=ground+3.2,stairW=Math.min(2.8,w*.3),rise=.32,steps=10,tread=Math.min(.82,(d-3)/10);
 const stairStart=z+d*.29,stairEnd=stairStart-(steps-1)*tread;
-const glass=0x8bc5d8;
-function windowWallZ(cx,wy,wz,len,h,thick,col){
-const gap=Math.min(1.7,len-.8),side=(len-gap)/2,sill=1.2,winH=1.15,top=sill+winH;
-addBox(cx-len/2+side/2,wy,wz,side,h,thick,col);
-addBox(cx+len/2-side/2,wy,wz,side,h,thick,col);
-addBox(cx,wy,wz,gap,sill,thick,col);
-addBox(cx,wy+top,wz,gap,h-top,thick,col);
-detailBox(cx,wy+sill+.04,wz, gap-.12,winH-.08,.07,glass);
-}
-function windowWallX(wx,wy,cz,len,h,thick,col){
-wallWindowX(wx,wy,cz,len,h,thick,col,1.7,1.2,1.15);
-detailBox(wx,wy+1.24,cz,.07,1.07,1.58,glass);
-}
-// Ground floor: solid floor and four walls, with a usable front door.
+// Ground floor and a simple open entrance; no door object or decorative door frame.
 addBox(x,base,z,w,.3,d,p.trim);
-wallDoorZ(x,base,z+d/2,w,firstH,t,p.wall,3.25,2.5);
-wallDoorZ(x,base,z-d/2,w,firstH,t,p.wall,3.0,2.35);
-windowWallX(x-w/2,base,z,d,firstH,t,p.wall);
-windowWallX(x+w/2,base,z,d,firstH,t,p.wall);
-detailBox(x,base+.05,z+d/2+.22,1.55,2.65,.14,p.accent);
-detailBox(x-w*.18,base+.05,z+d/2+.24,.14,2.7,.18,p.trim);
-detailBox(x+w*.18,base+.05,z+d/2+.24,.14,2.7,.18,p.trim);
-// Upper floor: split the floor around the stairwell so the player can pass through it.
+wallDoorZ(x,base,z+d/2,w,firstH,t,p.wall,3.2,2.8);
+addBox(x,base,z-d/2,w,firstH,t,p.wall);
+addBox(x-w/2,base,z,t,firstH,d,p.wall);
+addBox(x+w/2,base,z,t,firstH,d,p.wall);
+// Upper floor platform keeps a central stairwell open.
 const sideW=(w-stairW)/2;
 if(sideW>.7){
 addBox(x-w/2+sideW/2,floorY-.25,z,sideW,.25,d,p.trim);
@@ -827,35 +799,24 @@ const frontDepth=Math.max(.8,z+d/2-(stairStart+tread/2));
 const rearDepth=Math.max(.8,(stairEnd-tread/2)-(z-d/2));
 addBox(x,floorY-.25,z+d/2-frontDepth/2,stairW,.25,frontDepth,p.trim);
 addBox(x,floorY-.25,z-d/2+rearDepth/2,stairW,.25,rearDepth,p.trim);
-// Ten shallow collision steps; every rise is below the movement system's step limit.
 for(let i=0;i<steps;i++){
 const stepY=ground+i*rise,stepZ=stairStart-i*tread;
-addBox(x,stepY,stepZ,stairW,rise,tread+.04,i%2?p.accent:p.trim);
-if(i%2===0){
-detailBox(x-stairW/2-.12,stepY+rise,stepZ,.12,.9,.12,p.trim);
-detailBox(x+stairW/2+.12,stepY+rise,stepZ,.12,.9,.12,p.trim);
+addBox(x,stepY,stepZ,stairW,rise,tread+.04,p.trim);
 }
-}
-// Landing joins the top stair to the second-floor hallway.
 addBox(x,floorY-.25,stairEnd-tread*.8,stairW+.45,.25,1.15,p.trim);
-// Second-floor walls, windows and roof.
-windowWallZ(x,floorY,z+d/2,w,secondH,t,p.wall);
-windowWallZ(x,floorY,z-d/2,w,secondH,t,p.wall);
-windowWallX(x-w/2,floorY,z,d,secondH,t,p.wall);
-windowWallX(x+w/2,floorY,z,d,secondH,t,p.wall);
-addBox(x,floorY+secondH,z,w+.55,.35,d+.55,p.roof,{hp:260});
-detailBox(x,floorY+secondH+.37,z,w*.32,.35,.22,p.accent);
+// Simple upper walls with flat window panels (panels are visual only).
+addBox(x,floorY,z+d/2,w,secondH,t,p.wall);
+addBox(x,floorY,z-d/2,w,secondH,t,p.wall);
+addBox(x-w/2,floorY,z,t,secondH,d,p.wall);
+addBox(x+w/2,floorY,z,t,secondH,d,p.wall);
 for(const side of[-1,1]){
-detailBox(x+side*(w/2+.12),floorY+secondH*.48,z,.18,1.25,.2,p.trim);
-detailBox(x,floorY+secondH*.48,z+side*(d/2+.12),.2,1.25,.18,p.trim);
+detailBox(x+side*(w/2+.22),floorY+1.15,z,.08,1.2,1.7,0x82b8ca);
+detailBox(x+side*(w/2+.24),floorY+1.15,z,.07,.1,1.85,p.trim);
+detailBox(x,floorY+1.15,z+side*(d/2+.22),1.8,1.2,.08,0x82b8ca);
 }
-// Small exterior awning and a visible floor separator.
-detailBox(x,base+firstH-.12,z+d/2+.48,3.8,.18,1.05,p.roof);
-detailBox(x,base+firstH,z,w+.18,.15,d+.18,p.trim);
-if(loot){
-spawnItem(x-w*.28,z-d*.28,'chest');
-rnd(x+w*.25,z-d*.25);
-}
+addBox(x,floorY+secondH,z,w+.45,.35,d+.45,p.roof,{hp:260});
+detailBox(x,floorY+secondH+.2,z,w*.3,.35,.28,p.accent);
+if(loot){spawnItem(x-w*.28,z-d*.28,'chest');rnd(x+w*.25,z-d*.25)}
 }
 function tower(x,z,w,d,h){
 const palettes=[0x7a8794,0x8c9ca8,0x697f91,0x9a8d82,0x6d7889,0x9b9b91,0x7d7185],c=palettes[Math.floor(Math.random()*palettes.length)];
@@ -930,7 +891,7 @@ function rockCluster(x,z,scale=1){
 const base=H(x,z),colors=[0x777b80,0x8d8981,0x666f73,0xaaa49a];
 for(let i=0;i<4;i++){
 const r=R(1.1,2.8)*scale,m=new T.Mesh(new T.DodecahedronGeometry(r,0),mat(colors[Math.floor(Math.random()*colors.length)]));
-m.position.set(x+R(-4,4)*scale,base+r*.55,z+R(-4,4)*scale);m.scale.set(1,R(.65,1.25),R(.75,1.2));m.rotation.set(R(-.2,.2),R(0,3),R(-.2,.2));m.castShadow=true;m.receiveShadow=true;scene.add(m);
+m.position.set(x+R(-4,4)*scale,base+r*.55,z+R(-4,4)*scale);m.scale.set(1,R(.65,1.25),R(.75,1.2));m.rotation.set(R(-.2,.2),R(0,3),R(-.2,.2));m.castShadow=false;m.receiveShadow=false;scene.add(m);
 }
 }
 function streetLamp(x,z){
