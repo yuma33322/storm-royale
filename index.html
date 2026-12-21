@@ -782,6 +782,81 @@ detailBox(x,y+hh*.62,z+d/2+.18,w*.7,.35,.5,p.accent);
 }
 if(loot){spawnItem(x-w/2+1.5,z-d/2+1.5,'chest');rnd(x+1,z-1);if(Math.random()<.45)rnd(x-2,z)}
 }
+function twoStoryHouse(x,z,w=13,d=15,loot=false){
+const palettes=[
+{wall:0xd9c7a5,roof:0x984b3e,trim:0xf0e2c5,accent:0x526f82},
+{wall:0xb8d0d4,roof:0x344d68,trim:0xe6f0eb,accent:0x2c8a9e},
+{wall:0xd9a6a0,roof:0x694b59,trim:0xf5d9cd,accent:0xa64d58},
+{wall:0xc7d2ad,roof:0x586b48,trim:0xe9e6cc,accent:0x8b9b65},
+{wall:0xd3d5dc,roof:0x525a68,trim:0xf2f5fa,accent:0x3790b2},
+{wall:0xe0c18c,roof:0x805c37,trim:0xf6e4ba,accent:0xd17b36}
+];
+const p=palettes[Math.floor(Math.random()*palettes.length)];
+const ground=H(x,z),base=ground-.3,t=.38,firstH=3.15,secondH=2.95;
+const floorY=ground+3.2,stairW=Math.min(2.8,w*.3),rise=.32,steps=10,tread=Math.min(.82,(d-3)/10);
+const stairStart=z+d*.29,stairEnd=stairStart-(steps-1)*tread;
+const glass=0x8bc5d8;
+function windowWallZ(cx,wy,wz,len,h,thick,col){
+const gap=Math.min(1.7,len-.8),side=(len-gap)/2,sill=1.2,winH=1.15,top=sill+winH;
+addBox(cx-len/2+side/2,wy,wz,side,h,thick,col);
+addBox(cx+len/2-side/2,wy,wz,side,h,thick,col);
+addBox(cx,wy,wz,gap,sill,thick,col);
+addBox(cx,wy+top,wz,gap,h-top,thick,col);
+detailBox(cx,wy+sill+.04,wz, gap-.12,winH-.08,.07,glass);
+}
+function windowWallX(wx,wy,cz,len,h,thick,col){
+wallWindowX(wx,wy,cz,len,h,thick,col,1.7,1.2,1.15);
+detailBox(wx,wy+1.24,cz,.07,1.07,1.58,glass);
+}
+// Ground floor: solid floor and four walls, with a usable front door.
+addBox(x,base,z,w,.3,d,p.trim);
+wallDoorZ(x,base,z+d/2,w,firstH,t,p.wall,3.25,2.5);
+wallDoorZ(x,base,z-d/2,w,firstH,t,p.wall,3.0,2.35);
+windowWallX(x-w/2,base,z,d,firstH,t,p.wall);
+windowWallX(x+w/2,base,z,d,firstH,t,p.wall);
+detailBox(x,base+.05,z+d/2+.22,1.55,2.65,.14,p.accent);
+detailBox(x-w*.18,base+.05,z+d/2+.24,.14,2.7,.18,p.trim);
+detailBox(x+w*.18,base+.05,z+d/2+.24,.14,2.7,.18,p.trim);
+// Upper floor: split the floor around the stairwell so the player can pass through it.
+const sideW=(w-stairW)/2;
+if(sideW>.7){
+addBox(x-w/2+sideW/2,floorY-.25,z,sideW,.25,d,p.trim);
+addBox(x+w/2-sideW/2,floorY-.25,z,sideW,.25,d,p.trim);
+}
+const frontDepth=Math.max(.8,z+d/2-(stairStart+tread/2));
+const rearDepth=Math.max(.8,(stairEnd-tread/2)-(z-d/2));
+addBox(x,floorY-.25,z+d/2-frontDepth/2,stairW,.25,frontDepth,p.trim);
+addBox(x,floorY-.25,z-d/2+rearDepth/2,stairW,.25,rearDepth,p.trim);
+// Ten shallow collision steps; every rise is below the movement system's step limit.
+for(let i=0;i<steps;i++){
+const stepY=ground+i*rise,stepZ=stairStart-i*tread;
+addBox(x,stepY,stepZ,stairW,rise,tread+.04,i%2?p.accent:p.trim);
+if(i%2===0){
+detailBox(x-stairW/2-.12,stepY+rise,stepZ,.12,.9,.12,p.trim);
+detailBox(x+stairW/2+.12,stepY+rise,stepZ,.12,.9,.12,p.trim);
+}
+}
+// Landing joins the top stair to the second-floor hallway.
+addBox(x,floorY-.25,stairEnd-tread*.8,stairW+.45,.25,1.15,p.trim);
+// Second-floor walls, windows and roof.
+windowWallZ(x,floorY,z+d/2,w,secondH,t,p.wall);
+windowWallZ(x,floorY,z-d/2,w,secondH,t,p.wall);
+windowWallX(x-w/2,floorY,z,d,secondH,t,p.wall);
+windowWallX(x+w/2,floorY,z,d,secondH,t,p.wall);
+addBox(x,floorY+secondH,z,w+.55,.35,d+.55,p.roof,{hp:260});
+detailBox(x,floorY+secondH+.37,z,w*.32,.35,.22,p.accent);
+for(const side of[-1,1]){
+detailBox(x+side*(w/2+.12),floorY+secondH*.48,z,.18,1.25,.2,p.trim);
+detailBox(x,floorY+secondH*.48,z+side*(d/2+.12),.2,1.25,.18,p.trim);
+}
+// Small exterior awning and a visible floor separator.
+detailBox(x,base+firstH-.12,z+d/2+.48,3.8,.18,1.05,p.roof);
+detailBox(x,base+firstH,z,w+.18,.15,d+.18,p.trim);
+if(loot){
+spawnItem(x-w*.28,z-d*.28,'chest');
+rnd(x+w*.25,z-d*.25);
+}
+}
 function tower(x,z,w,d,h){
 const palettes=[0x7a8794,0x8c9ca8,0x697f91,0x9a8d82,0x6d7889,0x9b9b91,0x7d7185],c=palettes[Math.floor(Math.random()*palettes.length)];
 const y=H(x,z)-.3,t=.65,doorW=Math.min(4.2,w*.42,d*.42),doorH=Math.min(4.4,h*.3);
@@ -892,7 +967,8 @@ const x=i*20+R(-2,2),z=j*20+R(-2,2),dist=Math.hypot(x,z);
 if(dist<25||Math.random()<.13){
 const h=R(19,36),w=R(10,14);tower(x,z,w,w,h);
 const roofY=H(x,z)+h+.2;spawnItem(x,z,'chest',{},roofY);if(Math.random()<.4)rnd(x+3,z+3,1,roofY);
-}else if(Math.random()<.19)house(x,z,R(9,13),R(9,12),true,3);
+}else if(Math.random()<.18)twoStoryHouse(x,z,R(12,14),R(14,16),true);
+else if(Math.random()<.19)house(x,z,R(9,13),R(9,12),true,3);
 else house(x,z,R(8,12),R(8,12),true);
 }
 for(let x=-210;x<=210;x+=42)for(let z=-210;z<=210;z+=42){
@@ -912,7 +988,10 @@ else if(px>135&&pz<65)chance=.22;
 else if(px<-130&&pz<0)chance=.42;
 if(Math.random()<chance){
 if(px<-135&&pz>-75&&pz<80&&Math.random()<.55)warehouse(px,pz,R(17,23),R(14,19),R(6,9));
-else if(px>105&&pz>100)house(px,pz,R(10,14),R(10,13),false,Math.random()<.5?0:3);
+else if(px>105&&pz>100){
+if(Math.random()<.35)twoStoryHouse(px,pz,R(12,14),R(14,16),false);
+else house(px,pz,R(10,14),R(10,13),false,Math.random()<.5?0:3);
+}else if(Math.random()<.24)twoStoryHouse(px,pz,R(12,14),R(14,16),false);
 else house(px,pz,R(9,13),R(9,12),Math.random()<.32,Math.random()<.55?2:Math.floor(Math.random()*5));
 }else if(Math.random()<.55){
 if(pz>120&&px>100)rockCluster(px,pz,R(.65,1.05));
