@@ -665,14 +665,23 @@ let g=boxGeoCache.get(key);
 if(!g){g=new T.BoxGeometry(w,h,d);boxGeoCache.set(key,g)}
 return g;
 }
-const solids=[],smesh=[],bucket=new Map(),K=16;
+const solids=[],smesh=[],bucket=new Map(),K=16,surfaceRay=new T.Raycaster(),surfaceDown=new T.Vector3(0,-1,0);
 function cells(b,f){for(let i=Math.floor(b.x0/K);i<=Math.floor(b.x1/K);i++)for(let j=Math.floor(b.z0/K);j<=Math.floor(b.z1/K);j++)f(i+','+j)}
 function addBox(x,y,z,w,h,d,col,o={}){
 const material=mat(col);
 if(material.side!==T.DoubleSide){material.side=T.DoubleSide;material.needsUpdate=true}
 const m=new T.Mesh(boxGeometry(w,h,d),material);m.position.set(x,y+h/2,z);m.castShadow=!!o.castShadow;m.receiveShadow=!!o.receiveShadow;scene.add(m);
-const b={m,x0:x-w/2,x1:x+w/2,y0:y,y1:y+h,z0:z-d/2,z1:z+d/2,hp:o.hp||0,max:o.hp||0,grp:o.grp,tree:o.tree};m.userData.b=b;solids.push(b);smesh.push(m);
+const b={m,x0:x-w/2,x1:x+w/2,y0:y,y1:y+h,z0:z-d/2,z1:z+d/2,hp:o.hp||0,max:o.hp||0,grp:o.grp,tree:o.tree,mantleMaxRise:o.mantleMaxRise||0};m.userData.b=b;solids.push(b);smesh.push(m);
 cells(b,k=>{if(!bucket.has(k))bucket.set(k,new Set());bucket.get(k).add(b)});return b}
+function addSurfaceCollider(mesh,x,y,z,w,h,d,o={}){
+const b={m:mesh,x0:x-w/2,x1:x+w/2,y0:y,y1:y+h,z0:z-d/2,z1:z+d/2,hp:0,max:0,surfaceMesh:mesh,walkableOnly:true,mantleMaxRise:o.mantleMaxRise||0};
+mesh.userData.b=b;mesh.updateMatrixWorld(true);solids.push(b);if(!smesh.includes(mesh))smesh.push(mesh);
+cells(b,k=>{if(!bucket.has(k))bucket.set(k,new Set());bucket.get(k).add(b)});return b}
+function surfaceYAt(b,x,z){
+if(!b||!b.surfaceMesh)return null;
+surfaceRay.set(V(x,b.y1+1,z),surfaceDown);surfaceRay.near=0;surfaceRay.far=Math.max(12,b.y1-b.y0+4);
+const hit=surfaceRay.intersectObject(b.surfaceMesh,false)[0];return hit&&Number.isFinite(hit.point.y)?hit.point.y:null;
+}
 function rmBox(b){scene.remove(b.m);if(b.ex)scene.remove(b.ex);solids.splice(solids.indexOf(b),1);smesh.splice(smesh.indexOf(b.m),1);cells(b,k=>bucket.get(k).delete(b))}
 function wallDoorX(x,y,z,len,h,thick,col,doorW=3.2,doorH=3.2){
 const gap=Math.min(doorW,len-.8),side=(len-gap)/2;
@@ -695,8 +704,14 @@ if(h>top)addBox(x,y+top,z,thick,h-top,gap,col);
 }
 function near(x,z){const r=[],i=Math.floor(x/K),j=Math.floor(z/K);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const s=bucket.get(a+','+b);if(s)for(const q of s)r.push(q)}return r}
 const RAD=.4,ov=(p,b)=>p.x+RAD>b.x0&&p.x-RAD<b.x1&&p.z+RAD>b.z0&&p.z-RAD<b.z1;
-function hits(p,hg){for(const b of near(p.x,p.z))if(ov(p,b)&&b.y1>p.y+.05&&b.y0<p.y+hg)return b;return null}
-function gY(p){let g=H(p.x,p.z);for(const b of near(p.x,p.z))if(ov(p,b)&&b.y1<=p.y+.7&&b.y1>g)g=b.y1;return g}
+function hits(p,hg){for(const b of near(p.x,p.z))if(ov(p,b)){
+if(b.surfaceMesh){const sy=surfaceYAt(b,p.x,p.z);if(sy!==null&&Math.abs(sy-p.y)<=.72)continue}
+if(b.y1>p.y+.05&&b.y0<p.y+hg)return b;
+}return null}
+function gY(p){let g=H(p.x,p.z);for(const b of near(p.x,p.z))if(ov(p,b)){
+if(b.surfaceMesh){const sy=surfaceYAt(b,p.x,p.z);if(sy!==null&&sy<=p.y+.7&&sy>g)g=sy}
+else if(b.y1<=p.y+.7&&b.y1>g)g=b.y1;
+}return g}
 function stp(p,dx,dz,hg){for(const ax of[0,1]){const d=ax?dz:dx;if(!d)continue;if(ax)p.z+=d;else p.x+=d;const b=hits(p,hg);
 if(b){let ok=0;if(b.y1-p.y<=.7){const o=p.y;p.y=b.y1;if(hits(p,hg))p.y=o;else ok=1}if(!ok){if(ax)p.z-=d;else p.x-=d}}}}
 function rayRange1D(origin,dir,min,max){
@@ -717,15 +732,15 @@ const rz=rayRange1D(P.p.z,dz,b.z0-RAD,b.z1+RAD);
 if(!rx||!rz)continue;
 const entry=Math.max(0,rx[0],rz[0]),exit=Math.min(rx[1],rz[1]);
 if(entry>exit||entry>1.15||exit<0)continue;
-const rise=b.y1-P.p.y;
-if(rise<.12||rise>2.2)continue;
 const push=entry+RAD+.12;
 const insetX=Math.min(.12,Math.max(0,(b.x1-b.x0-.04)/2));
 const insetZ=Math.min(.12,Math.max(0,(b.z1-b.z0-.04)/2));
 const tx=cl(P.p.x+dx*push,b.x0+insetX,b.x1-insetX);
 const tz=cl(P.p.z+dz*push,b.z0+insetZ,b.z1-insetZ);
-const top=gY({x:tx,z:tz,y:b.y1+.5});
-if(!Number.isFinite(top)||Math.abs(top-b.y1)>.35)continue;
+const top=b.surfaceMesh?surfaceYAt(b,tx,tz):gY({x:tx,z:tz,y:b.y1+.5});
+if(!Number.isFinite(top))continue;
+const rise=top-P.p.y,maxRise=b.mantleMaxRise||2.2;
+if(rise<.12||rise>maxRise)continue;
 const end=V(tx,top,tz);
 if(hits(end,hg))continue;
 const score=entry+Math.abs(rise-1.25)*.12;
@@ -796,14 +811,17 @@ detailBox(x+side*(w/2+.27),y+1.55,z,.07,.1,1.82,p.trim);
 }
 for(const side of[-1,1])detailBox(x+side*w*.22,y+1.65,z+d/2+.22,1.45,1.2,.07,0x82b8ca);
 if(v===1||v===4){
-addBox(x,y+hh,z,w+.45,.38,d+.45,p.roof,{hp:260});
+addBox(x,y+hh,z,w+.45,.38,d+.45,p.roof,{hp:260,mantleMaxRise:hh<=4.3?7:0});
 detailBox(x,y+hh+.25,z,w*.35,.45,.32,p.accent);
 }else if(v===3){
 const roof=new T.Mesh(boxGeometry(w+1,.28,d+1),mat(p.roof));
 roof.position.set(x,y+hh+1.05,z);roof.rotation.z=.16;scene.add(roof);
+const roofTilt=Math.sin(.16)*(w+1)/2;
+addSurfaceCollider(roof,x,y+hh+1.05-roofTilt-.15,z,w+1,roofTilt*2+.3,d+1,{mantleMaxRise:hh<=4.3?7:0});
 }else{
-const mx=Math.max(w,d),cg=new T.ConeGeometry(mx*.72+.45,v===2?3.2:2.8,4);cg.rotateY(Math.PI/4);
-const rf=new T.Mesh(cg,mat(p.roof));rf.scale.set((w+.6)/(mx+.6),1,(d+.6)/(mx+.6));rf.position.set(x,y+hh+1.6,z);rf.castShadow=false;rf.material.side=T.DoubleSide;rf.material.needsUpdate=true;scene.add(rf);smesh.push(rf);
+const mx=Math.max(w,d),roofHeight=v===2?3.2:2.8,cg=new T.ConeGeometry(mx*.72+.45,roofHeight,4);cg.rotateY(Math.PI/4);
+const rf=new T.Mesh(cg,mat(p.roof));rf.scale.set((w+.6)/(mx+.6),1,(d+.6)/(mx+.6));rf.position.set(x,y+hh+1.6,z);rf.castShadow=false;rf.material.side=T.DoubleSide;rf.material.needsUpdate=true;scene.add(rf);
+addSurfaceCollider(rf,x,y+hh+1.6-roofHeight/2,z,w+1,roofHeight+.2,d+1,{mantleMaxRise:hh<=4.3?7:0});
 }
 if(v===0||v===3)detailBox(x,y+hh+1.15,z-d*.22,.65,1.15,.65,0x8b8278);
 if(loot){spawnItem(x-w/2+1.5,z-d/2+1.5,'chest');rnd(x+1,z-1);if(Math.random()<.45)rnd(x-2,z)}
@@ -929,7 +947,12 @@ function rockCluster(x,z,scale=1){
 const base=H(x,z),colors=[0x777b80,0x8d8981,0x666f73,0xaaa49a];
 for(let i=0;i<4;i++){
 const r=R(1.1,2.8)*scale,m=new T.Mesh(new T.DodecahedronGeometry(r,0),mat(colors[Math.floor(Math.random()*colors.length)]));
-m.position.set(x+R(-4,4)*scale,base+r*.55,z+R(-4,4)*scale);m.scale.set(1,R(.65,1.25),R(.75,1.2));m.rotation.set(R(-.2,.2),R(0,3),R(-.2,.2));m.castShadow=false;m.receiveShadow=false;scene.add(m);
+const cx=x+R(-4,4)*scale,cz=z+R(-4,4)*scale,sy=R(.65,1.25),sz=R(.75,1.2),ry=R(0,3);
+m.position.set(cx,base+r*.55,cz);m.scale.set(1,sy,sz);m.rotation.set(R(-.2,.2),ry,R(-.2,.2));m.castShadow=false;m.receiveShadow=false;scene.add(m);
+const ex=r*(Math.abs(Math.cos(ry))+sz*Math.abs(Math.sin(ry)))*1.08;
+const ez=r*(Math.abs(Math.sin(ry))+sz*Math.abs(Math.cos(ry)))*1.08;
+const top=base+r*(.55+sy);
+addSurfaceCollider(m,cx,base,cz,ex*2,Math.max(.25,top-base),ez*2,{mantleMaxRise:5.2});
 }
 }
 function streetLamp(x,z){
