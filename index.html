@@ -832,7 +832,7 @@ function rar(boost=0){const r=Math.random();return Math.min(4,(r<.5?0:r<.8?1:r<.
 const RA=[{n:'コモン',c:0xbbbbbb,m:1},{n:'アンコモン',c:0x44cc44,m:1.1},{n:'レア',c:0x44aaff,m:1.2},{n:'エピック',c:0xaa55ff,m:1.3},{n:'レジェンド',c:0xffaa33,m:1.45}];
 const W={ar:{n:'アサルトライフル',d:30,rt:.12,mag:30,rl:2.2,sp:.018,rc:.012,rg:200,pel:1,col:0x333a44},sg:{n:'ショットガン',d:12,rt:.9,mag:5,rl:3,sp:.06,rc:.06,rg:45,pel:9,col:0x5a3a2a},smg:{n:'SMG',d:17,rt:.07,mag:30,rl:1.8,sp:.03,rc:.007,rg:90,pel:1,col:0x2a2a30},sn:{n:'スナイパー',d:105,rt:1.4,mag:1,rl:2.5,sp:.03,rc:.08,rg:600,pel:1,col:0x2a4a2a,zoom:4}};
 const WK=['ar','sg','smg','sn'],AMN={ar:30,sg:6,smg:40,sn:5};
-function spawnItem(x,z,k,o={},y){if(y===undefined)y=gY({x,z,y:2});const g=new T.Group();let col=0xffffff,sz=[.5,.3,.5];
+function spawnItem(x,z,k,o={},y){if(y===undefined)y=gY({x,z,y:2});if(k==='chest'){const chestFloor=gY({x,z,y:y+1.25});if(Number.isFinite(chestFloor))y=Math.max(y,chestFloor)+.22}const g=new T.Group();let col=0xffffff,sz=[.5,.3,.5];
 if(k==='w')col=RA[o.r].c;else if(k==='ammo')col=0xccaa33;else if(k==='med')col=0xff4444;else if(k==='mini')col=0x44b4ff;else if(k==='big')col=0x2a6aff;else if(k==='wood'){col=0x93602f;sz=[.9,.45,.6]}else{col=0xffcc22;sz=[1.2,.8,.8]}
 let m,lid=null;if(k==='w'){m=new T.Group();gunParts(m,o.t,col,0);m.scale.setScalar(1.7);m.position.y=.9;g.add(m)}
 else if(k==='chest'){m=new T.Group();bq(m,1.2,.5,.8,0,.25,0,0xd9a520);bq(m,1.24,.1,.84,0,.35,0,0x5a3a10);lid=new T.Group();lid.position.set(0,.5,-.4);bq(lid,1.2,.25,.8,0,.12,.4,0xf0b830);bq(lid,.15,.12,.1,0,0,.82,0x333333);m.add(lid);g.add(m)}
