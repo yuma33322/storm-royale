@@ -538,7 +538,14 @@ wss.on('connection', async (ws, req) => {
     if (current) {
       current.delete(id);
       if (current.size === 0) rooms.delete(room);
-      else broadcast(room);
+      else {
+        if (current.hostId === id) {
+          current.hostId = current.keys().next().value;
+          const promoted = current.get(current.hostId);
+          if (promoted) promoted.pres.hs = 1;
+        }
+        broadcast(room);
+      }
     }
     room = null;
   }
@@ -549,26 +556,28 @@ wss.on('connection', async (ws, req) => {
     if (data.t === 'join' && typeof data.name === 'string' && /^[a-z0-9][a-z0-9_.-]{0,47}$/.test(data.name)) {
       leave();
       let current = rooms.get(data.name);
-      if (!current) { current = new Map(); rooms.set(data.name, current); }
+      if (!current) { current = new Map(); current.hostId = id; rooms.set(data.name, current); }
       if (current.size >= 8) return;
       room = data.name;
-      current.set(id, { ws, pres: {}, lastBotHit: 0 });
+      current.set(id, { ws, pres: { hs: current.hostId === id ? 1 : 0 }, lastBotHit: 0 });
       broadcast(room);
     } else if (data.t === 'pres' && room && data.patch && typeof data.patch === 'object' && !Array.isArray(data.patch)) {
       const current = rooms.get(room);
       const client = current && current.get(id);
       if (!client) return;
       for (const key of Object.keys(data.patch)) {
+        if (key === 'hs') continue;
         if (data.patch[key] === null) delete client.pres[key];
         else client.pres[key] = data.patch[key];
       }
+      client.pres.hs = current.hostId === id ? 1 : 0;
       broadcast(room);
     } else if (data.t === 'game' && room && data.payload && typeof data.payload === 'object' && !Array.isArray(data.payload)) {
       const current = rooms.get(room);
       const sender = current && current.get(id);
       if (!sender) return;
       const type = String(data.payload.type || '');
-      const hostOnly = ['bots', 'drop', 'matchEnd', 'playerDamage'];
+      const hostOnly = ['bots', 'drop', 'matchEnd', 'playerDamage', 'kill'];
       if (hostOnly.includes(type) && !sender.pres.hs) return;
       if (type === 'botHit') {
         if (sender.pres.hs) return;
