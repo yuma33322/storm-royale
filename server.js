@@ -118,10 +118,15 @@ async function getBanRecords(playerIds) {
 }
 async function isFriendPair(userId, friendId) {
   if (!userId || !friendId || userId === friendId) return false;
-  const rows = await dbRequest('sr_friendships', {
-    query: q({ select: 'friend_id', user_id: 'eq.' + userId, friend_id: 'eq.' + friendId, limit: '1' })
-  });
-  return !!(rows && rows.length);
+  const [forward, backward] = await Promise.all([
+    dbRequest('sr_friendships', {
+      query: q({ select: 'friend_id', user_id: 'eq.' + userId, friend_id: 'eq.' + friendId, limit: '1' })
+    }),
+    dbRequest('sr_friendships', {
+      query: q({ select: 'user_id', user_id: 'eq.' + friendId, friend_id: 'eq.' + userId, limit: '1' })
+    })
+  ]);
+  return !!((forward && forward.length) || (backward && backward.length));
 }
 async function authUserByToken(token) {
   if (!token) return null;
@@ -356,17 +361,28 @@ async function handleApi(req, res, url) {
       const targetId = String(url.searchParams.get('with') || '').trim().toUpperCase();
       if (!/^SR-[A-F0-9]{6}$/.test(targetId)) return json(res, 400, { error: '相手のプレイヤーIDが正しくありません。' });
       if (!await isFriendPair(user.id, targetId)) return json(res, 403, { error: 'フレンドとのみチャットできます。' });
-      const [messages, people] = await Promise.all([
-        dbRequest('sr_friend_messages', {
-          query: q({
-            select: 'id,from_id,to_id,message,created_at',
-            or: '(and(from_id.eq.' + user.id + ',to_id.eq.' + targetId + '),and(from_id.eq.' + targetId + ',to_id.eq.' + user.id + '))',
-            order: 'created_at.desc',
-            limit: '100'
-          })
-        }),
-        getPlayers([targetId])
-      ]);
+      let messages, people;
+      try {
+        [messages, people] = await Promise.all([
+          dbRequest('sr_friend_messages', {
+            query: q({
+              select: 'id,from_id,to_id,message,created_at',
+              or: '(and(from_id.eq.' + user.id + ',to_id.eq.' + targetId + '),and(from_id.eq.' + targetId + ',to_id.eq.' + user.id + '))',
+              order: 'created_at.desc',
+              limit: '100'
+            })
+          }),
+          getPlayers([targetId])
+        ]);
+      } catch (err) {
+        if (err.dbCode === 'PGRST205') {
+          return json(res, 503, {
+            code: 'CHAT_TABLE_MISSING',
+            error: 'チャット用テーブル sr_friend_messages がまだ作成されていません。Supabase SQL Editorでチャット用SQLを実行してください。'
+          });
+        }
+        throw err;
+      }
       return json(res, 200, {
         peer: people[0] ? { id: people[0].id, name: people[0].name } : { id: targetId, name: 'Player' },
         messages: messages.reverse().map(row => ({
@@ -389,10 +405,21 @@ async function handleApi(req, res, url) {
       if (recent.length >= 8) return json(res, 429, { error: '送信が速すぎます。少し待ってください。' });
       recent.push(now);
       chatRateLimits.set(user.id, recent);
-      const rows = await dbRequest('sr_friend_messages', {
-        method: 'POST',
-        body: { from_id: user.id, to_id: targetId, message }
-      });
+      let rows;
+      try {
+        rows = await dbRequest('sr_friend_messages', {
+          method: 'POST',
+          body: { from_id: user.id, to_id: targetId, message }
+        });
+      } catch (err) {
+        if (err.dbCode === 'PGRST205') {
+          return json(res, 503, {
+            code: 'CHAT_TABLE_MISSING',
+            error: 'チャット用テーブル sr_friend_messages がまだ作成されていません。Supabase SQL Editorでチャット用SQLを実行してください。'
+          });
+        }
+        throw err;
+      }
       const saved = rows && rows[0] ? rows[0] : null;
       return json(res, 201, {
         ok: true,
