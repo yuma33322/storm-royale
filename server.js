@@ -10,6 +10,10 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const ONLINE_TTL = 45 * 1000;
 const INVITE_TTL = 5 * 60 * 1000;
+const ADMIN_SESSION_TTL = 30 * 60 * 1000;
+const ADMIN_LOGIN_WINDOW = 15 * 60 * 1000;
+const adminSessions = new Map();
+const adminLoginAttempts = new Map();
 const rooms = new Map();
 const onlineUsers = new Map();
 let nextId = 1;
@@ -74,6 +78,27 @@ async function authUser(req) {
   const rows = await dbRequest('sr_players', { query: q({ select: 'id,name,token_hash', token_hash: 'eq.' + hash, limit: '1' }) });
   return rows && rows[0] ? rows[0] : null;
 }
+function clientIp(req) {
+  return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim().slice(0, 128);
+}
+function secretsEqual(actual, expected) {
+  const a = Buffer.from(String(actual || ''));
+  const b = Buffer.from(String(expected || ''));
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+}
+function getAdminSession(req) {
+  const header = String(req.headers.authorization || '');
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) return null;
+  const session = adminSessions.get(token);
+  if (!session) return null;
+  if (session.expiresAt <= Date.now()) {
+    adminSessions.delete(token);
+    return null;
+  }
+  session.expiresAt = Date.now() + ADMIN_SESSION_TTL;
+  return session;
+}
 async function getPlayers(ids) {
   const unique = [...new Set(ids)].filter(Boolean);
   if (!unique.length) return [];
@@ -89,6 +114,8 @@ async function removeExpiredInvites() {
 setInterval(() => {
   const now = Date.now();
   for (const [id, entry] of onlineUsers) if (entry.expiresAt <= now) onlineUsers.delete(id);
+  for (const [token, session] of adminSessions) if (session.expiresAt <= now) adminSessions.delete(token);
+  for (const [ip, attempt] of adminLoginAttempts) if (attempt.resetAt <= now) adminLoginAttempts.delete(ip);
   removeExpiredInvites().catch(err => console.error('招待期限の整理に失敗:', err.message));
 }, 30 * 1000).unref();
 
@@ -111,6 +138,58 @@ async function handleApi(req, res, url) {
       await dbRequest('sr_players', { method: 'POST', body: { id, name, token_hash: tokenHash } });
       onlineUsers.set(id, { expiresAt: Date.now() + ONLINE_TTL });
       return json(res, 201, { id, name, token });
+    }
+
+    if (method === 'POST' && route === '/api/admin/login') {
+      const configuredPassword = process.env.STORM_ADMIN_PASSWORD || '';
+      if (!configuredPassword) {
+        return json(res, 503, { error: '管理者パスワードがサーバーに設定されていません。' });
+      }
+      const ip = clientIp(req);
+      const now = Date.now();
+      let attempt = adminLoginAttempts.get(ip);
+      if (!attempt || attempt.resetAt <= now) {
+        attempt = { count: 0, resetAt: now + ADMIN_LOGIN_WINDOW };
+        adminLoginAttempts.set(ip, attempt);
+      }
+      if (attempt.count >= 5) {
+        return json(res, 429, { error: 'ログイン試行回数が多すぎます。15分後にもう一度試してください。' });
+      }
+      const body = await readBody(req);
+      if (!secretsEqual(body.password, configuredPassword)) {
+        attempt.count++;
+        return json(res, 401, { error: '管理者パスワードが違います。' });
+      }
+      adminLoginAttempts.delete(ip);
+      const token = crypto.randomBytes(32).toString('hex');
+      adminSessions.set(token, { createdAt: now, expiresAt: now + ADMIN_SESSION_TTL });
+      return json(res, 200, { token, expiresIn: ADMIN_SESSION_TTL });
+    }
+
+    if (route.startsWith('/api/admin/')) {
+      const admin = getAdminSession(req);
+      if (!admin) return json(res, 401, { error: '管理者認証の有効期限が切れました。もう一度ログインしてください。' });
+      if (method === 'POST' && route === '/api/admin/logout') {
+        const header = String(req.headers.authorization || '');
+        const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+        adminSessions.delete(token);
+        return json(res, 200, { ok: true });
+      }
+      if (method === 'GET' && route === '/api/admin/users') {
+        const term = String(url.searchParams.get('q') || '').trim().slice(0, 64).replace(/[%,()_*]/g, '');
+        const offset = Math.max(0, Math.min(1000000, parseInt(url.searchParams.get('offset') || '0', 10) || 0));
+        const params = { select: 'id,name,created_at', order: 'created_at.desc', limit: '100', offset: String(offset) };
+        if (term) params.or = '(id.ilike.*' + term + '*,name.ilike.*' + term + '*)';
+        const rows = await dbRequest('sr_players', { query: q(params) });
+        const users = rows.map(player => ({
+          id: player.id,
+          name: player.name,
+          createdAt: player.created_at,
+          online: isOnline(player.id)
+        }));
+        return json(res, 200, { users, offset, hasMore: rows.length === 100 });
+      }
+      return json(res, 404, { error: '管理者APIが見つかりません。' });
     }
 
     const user = await authUser(req);
