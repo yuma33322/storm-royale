@@ -407,6 +407,16 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #hud.building #ammo{display:none}
 #hud.building #slots{display:flex!important;visibility:visible!important}
 #hud.building #resources{display:block!important;visibility:visible!important}
+#progressHud{position:absolute;left:16px;top:12px;z-index:8;width:170px;box-sizing:border-box;padding:8px 10px;border:1px solid #7b9ab588;border-radius:9px;background:linear-gradient(135deg,#071522e8,#0c2032e8);box-shadow:0 4px 16px #0008;color:#eaf5ff;text-shadow:0 1px 3px #000;pointer-events:none}
+#progressHud .progress-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:900}
+#progressHud .progress-coins{color:#ffd36a}
+#progressHud .progress-track{height:7px;margin:6px 0 4px;border-radius:8px;background:#ffffff25;overflow:hidden}
+#progressHud .progress-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,#43b9ff,#a8e8ff);border-radius:8px}
+#progressHud .progress-xp{font-size:10px;color:#bdd0e0;text-align:right}
+#progressHud .progress-stats{margin-top:3px;font-size:9px;color:#98b4ca;white-space:nowrap}
+#matchProgressReward{margin:12px auto 4px;padding:10px 14px;max-width:min(500px,88vw);border:1px solid #8ab6d977;border-radius:9px;background:#0c2238;color:#eaf7ff;font-size:14px;line-height:1.7;text-align:center}
+#matchProgressReward b{color:#ffd36a}
+@media(max-width:520px){#progressHud{left:8px;top:8px;width:150px;padding:7px 8px}#progressHud .progress-stats{font-size:8px}}
 #resources{left:50%;bottom:84px;z-index:5;transform:translateX(-50%);padding:3px 10px;border:1px solid #ffffff35;border-radius:5px;background:#07111dcc;color:#e7d5b4;font-size:11px;font-weight:800;letter-spacing:.3px;text-shadow:0 1px 3px #000;white-space:nowrap}
 #cross.build-ok{border-color:#64f0a0!important}
 #cross.build-ng{border-color:#ff6666!important}
@@ -435,7 +445,13 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 <div id="hud">
 <div id="flash" class="o"></div><div id="sv" class="o"></div><div id="scope" class="o"></div>
 <div id="cross" class="o"></div>
-<div id="top" class="o"></div><canvas id="mini" class="o" width="150" height="150"></canvas><canvas id="snd" class="o" width="440" height="440"></canvas><div id="kbox" class="o"></div>
+<div id="top" class="o"></div><div id="progressHud" class="o" style="display:none">
+<div class="progress-top"><b id="progressLevel">LEVEL 1</b><span class="progress-coins" id="progressCoins">🪙 0</span></div>
+<div class="progress-track"><i id="progressBar"></i></div>
+<div class="progress-xp" id="progressXp">0 / 500 XP</div>
+<div class="progress-stats" id="progressStats">勝利 0 · 連勝 0 · 合計キル 0</div>
+</div>
+<canvas id="mini" class="o" width="150" height="150"></canvas><canvas id="snd" class="o" width="440" height="440"></canvas><div id="kbox" class="o"></div>
 <div id="bars" class="o"><div class="bar"><i id="sh" style="background:#3af"></i></div><div class="bar"><i id="hp" style="background:#4d4"></i></div></div>
 <div id="ammo" class="o"></div><div id="resources" class="o">資材　🪵 木材 <b>300</b></div><div id="slots" class="o"></div>
 <div id="msg" class="o"></div><div id="prompt" class="o"></div><div id="usebar" class="o"><i></i></div>
@@ -1322,6 +1338,60 @@ const s=AC.createBufferSource(),g=AC.createGain();s.buffer=nb;g.gain.value=v;s.c
 const NET={r:null,code:'',host:false,on:0,rm:{},seed:0,peerId:'',botMap:{},botSyncT:0,matchEnded:false,name:'P'+Math.floor(Math.random()*900+100)},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
 const ACCOUNT={id:'',token:'',user:null,ready:null,banned:false,banMessage:''};
+
+let PLAYER_PROGRESS={xp:0,level:1,coins:0,total_kills:0,matches_played:0,wins:0,current_streak:0,best_streak:0};
+let activeMatchId='',progressionSubmitted=false;
+function normalizePlayerProgress(p){
+p=p||{};
+return {
+xp:Math.max(0,Number(p.xp)||0),level:Math.max(1,Number(p.level)||1),coins:Math.max(0,Number(p.coins)||0),
+total_kills:Math.max(0,Number(p.total_kills)||0),matches_played:Math.max(0,Number(p.matches_played)||0),
+wins:Math.max(0,Number(p.wins)||0),current_streak:Math.max(0,Number(p.current_streak)||0),best_streak:Math.max(0,Number(p.best_streak)||0)
+};
+}
+function renderProgressUI(){
+const xp=PLAYER_PROGRESS.xp,level=PLAYER_PROGRESS.level,coins=PLAYER_PROGRESS.coins,within=xp%500;
+if(!$('progressLevel'))return;
+$('progressLevel').textContent='LEVEL '+level;
+$('progressCoins').textContent='🪙 '+coins;
+$('progressBar').style.width=(within/500*100)+'%';
+$('progressXp').textContent=within+' / 500 XP（次のレベルまで '+(500-within)+'）';
+$('progressStats').textContent='勝利 '+PLAYER_PROGRESS.wins+' · 連勝 '+PLAYER_PROGRESS.current_streak+' · 合計キル '+PLAYER_PROGRESS.total_kills;
+}
+async function loadPlayerProgress(){
+const data=await apiCall('/api/progression');
+PLAYER_PROGRESS=normalizePlayerProgress(data.profile);
+renderProgressUI();
+}
+function newProgressMatchId(){
+return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);
+}
+async function submitMatchProgress(won,placement){
+if(progressionSubmitted||!activeMatchId)return;
+progressionSubmitted=true;
+const box=$('matchProgressReward');if(box)box.textContent='成長データを保存中...';
+try{
+const result=await apiCall('/api/progression/finish',{
+matchId:activeMatchId,kills:Math.max(0,Math.min(47,Math.floor(kills))),
+placement:Math.max(1,Math.min(48,Math.floor(placement))),won:!!won
+});
+if(result.profile)PLAYER_PROGRESS=normalizePlayerProgress(result.profile);
+renderProgressUI();
+const reward=result.reward||{};
+if(box){
+if(result.duplicate)box.textContent='この試合の報酬は受取済みだよ。';
+else{
+const lv=Number(reward.levels_gained)||0;
+box.innerHTML='獲得経験値 <b>+'+(Number(reward.xp_awarded)||0)+' XP</b>　／　コイン <b>+'+(Number(reward.coins_awarded)||0)+'</b><br>'+
+(lv>0?'レベルアップ！ LEVEL '+PLAYER_PROGRESS.level+'（+'+lv+'）':'現在 LEVEL '+PLAYER_PROGRESS.level)+'　·　次のレベルまで '+(500-(PLAYER_PROGRESS.xp%500))+' XP';
+}
+}
+}catch(error){
+console.error('成長データの保存に失敗:',error);
+if(box)box.textContent='成長データを保存できなかったよ。Supabaseの成長システム用SQLが実行済みか確認してね。';
+}
+}
+
 function saveAccount(){try{localStorage.setItem('stormRoyaleAccount',JSON.stringify({id:ACCOUNT.id,token:ACCOUNT.token}))}catch(e){}}
 function readAccount(){try{const a=JSON.parse(localStorage.getItem('stormRoyaleAccount')||'null');if(a&&a.id&&a.token){ACCOUNT.id=a.id;ACCOUNT.token=a.token}}catch(e){}}
 function accountHeaders(){return {'Content-Type':'application/json','Authorization':'Bearer '+ACCOUNT.token}}
@@ -1707,9 +1777,17 @@ function die(finalOut=false){if(!finalOut&&NET.on&&teamSize>1&&NET.r&&NET.r.peer
 function finishRevive(){if(!P.down||!P.alive)return;P.down=0;P.downTimer=0;P.hp=40;P.sh=0;P.reviveT=0;P.reviveTarget='';if(NET.on)NET.r.presence({al:1,hp:40,dn:0,rvTo:null,rv:0});msg('蘇生成功！ HP40で復活！')}
 function nearestDownedFriend(){if(!NET.on)return null;let best=null,dist=4.6;for(const id in NET.rm){const b=NET.rm[id];if(!b||b.dead||!b.down)continue;const d=P.p.distanceTo(b.p);if(d<dist){dist=d;best={id,b,dist:d}}}return best}
 function updateRevive(dt){if(!NET.on||!NET.r||!P.alive||P.down)return;const target=keys.KeyF?nearestDownedFriend():null;if(target){if(P.reviveTarget!==target.id){P.reviveTarget=target.id;P.reviveT=0}P.reviveT=Math.min(5,P.reviveT+dt);NET.r.presence({rvTo:target.id,rv:+P.reviveT.toFixed(2)});$('msg').textContent='蘇生中 '+Math.floor(P.reviveT/5*100)+'%（Fキー長押し）'}else if(P.reviveTarget){P.reviveTarget='';P.reviveT=0;NET.r.presence({rvTo:null,rv:0})}}
-function over(w){state='over';document.exitPointerLock&&document.exitPointerLock();const e=$('end');e.style.display='flex';
-const rank=bots.filter(b=>!b.dead).length+(P.alive?1:0);e.style.background=w?'radial-gradient(circle,#7a5400dd,#000e)':'#000c';e.innerHTML=w?'<div class="vic"><div class="v1">#1</div><h1>VICTORY ROYALE</h1><div class="v2">ビクトリーロイヤル！ 1位</div><div>キル数: '+kills+' / 生存時間: '+Math.floor(T0/60)+'分'+Math.floor(T0%60)+'秒</div></div>':'<h1 style="color:#f66">ELIMINATED</h1><div>順位: '+(rank+(P.alive?0:1))+' 位 / '+kills+' キル</div>';e.innerHTML+='<button onclick="location.reload()">もう一度</button>'}
-async function start(n){if(ACCOUNT.banned)return;try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);else msg('サーバーに接続できないためゲームを開始できません。');return}if(ACCOUNT.banned)return;AC.resume();P.wood=300;buildMode=false;buildCounter=0;buildPieces.clear();buildPending=false;buildPendingId='';buildHudDirty=true;teamSize=n;NET.botMap={};NET.botSyncT=0;NET.matchEnded=false;botIdCounter=0;$('menu').style.display='none';$('lobby').style.display='none';const rr=Math.random;if(NET.seed){Math.random=mb(NET.seed);srng=mb(NET.seed^0x9e3779b9)}buildWorld();Math.random=rr;total=48;const allies=n-1,en=total-1-allies;
+function over(w){
+if(state==='over')return;
+state='over';document.exitPointerLock&&document.exitPointerLock();const e=$('end');e.style.display='flex';
+const remaining=bots.filter(b=>!b.dead).length;
+const placement=w?1:Math.max(2,Math.min(48,remaining+(P.alive?0:1)));
+e.style.background=w?'radial-gradient(circle,#7a5400dd,#000e)':'#000c';
+e.innerHTML=w?'<div class="vic"><div class="v1">#1</div><h1>VICTORY ROYALE</h1><div class="v2">ビクトリーロイヤル！ 1位</div><div>キル数: '+kills+' / 生存時間: '+Math.floor(T0/60)+'分'+Math.floor(T0%60)+'秒</div></div>':'<h1 style="color:#f66">ELIMINATED</h1><div>順位: '+placement+' 位 / '+kills+' キル</div>';
+e.innerHTML+='<div id="matchProgressReward">報酬を集計中...</div><button onclick="location.reload()">もう一度</button>';
+submitMatchProgress(!!w,placement);
+}
+async function start(n){if(ACCOUNT.banned)return;try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);else msg('サーバーに接続できないためゲームを開始できません。');return}if(ACCOUNT.banned)return;try{await loadPlayerProgress()}catch(error){console.warn('成長データを読み込めません。Supabaseの成長システム用SQLを確認してください。',error)}progressionSubmitted=false;activeMatchId=newProgressMatchId();AC.resume();P.wood=300;buildMode=false;buildCounter=0;buildPieces.clear();buildPending=false;buildPendingId='';buildHudDirty=true;teamSize=n;NET.botMap={};NET.botSyncT=0;NET.matchEnded=false;botIdCounter=0;$('menu').style.display='none';$('lobby').style.display='none';const rr=Math.random;if(NET.seed){Math.random=mb(NET.seed);srng=mb(NET.seed^0x9e3779b9)}buildWorld();Math.random=rr;total=48;const allies=n-1,en=total-1-allies;
 const fr=NET.on?NET.r.peers().filter(p=>!p.isMe&&p.kind==='viewer'):[];for(let i=0;i<allies-fr.length;i++)mkBot(R(-30,30),R(-30,30),0,1);fr.forEach(p=>{const b=mkBot(p.presence.x||0,p.presence.z||0,0,1);b.remote=1;NET.rm[p.peer]=b});if(!NET.on||NET.host){for(let i=0;i<en;i++){let x,z;do{x=R(-220,220);z=R(-220,220)}while(Math.hypot(x,z)<40);mkBot(x,z,1+Math.floor(i/n),0)}}
 P.p.set(SR(-120,120)+R(-4,4),H(0,0)+130,SR(-80,120)+R(-4,4));bots.filter(b=>b.ally&&!b.remote).forEach(b=>b.p.set(P.p.x,0,P.p.z));
 state='play';checkEnd();ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();msg('降下中！ WASDで着地点を調整');last=performance.now();loop()}
@@ -1906,7 +1984,7 @@ if(P.rl>0){P.rl-=dt;const c=curW();if(!c)P.rl=0;else if(P.rl<=0){const n=Math.mi
 if(P.use>0){const kk=ck(),h=HL[kk];if(!h)P.use=0;else{P.use-=dt;if(P.use<=0){P.heal[kk]--;if(P.heal[kk]<=0){P.order.splice(P.order.indexOf(kk),1);sel(0)}P.hp=Math.min(100,P.hp+h.hp);P.sh=Math.min(100,P.sh+h.sh);msg(h.n+'を使った');beep(700)}}}
 if(P.down)return;if(!buildMode&&(md||keys.KeyE)&&locked+drag>=0)fire();
 }
-function hud(){const assistantRoot=$('gameAssistant');if(assistantRoot)assistantRoot.style.display=state==='play'?'block':'none';buildHudUpdate();const c=curW();drawSnd2();$('kbox').innerHTML='<div style="font-size:11px;opacity:.8">キル</div>'+kills+(NET.on?'<div style="font-size:11px;opacity:.8">PARTY '+NET.code.toUpperCase()+'</div>':'');const cz=Math.max(8,2*(P.sprd||.004)*(innerHeight/2)/Math.tan(cam.fov*Math.PI/360)),ce=$('cross');crossR=cz/2;ce.style.width=ce.style.height=cz+'px';ce.style.margin=-cz/2+'px';$('usebar').style.display=P.use>0?'block':'none';if(P.use>0)$('usebar').firstChild.style.width=(1-P.use/P.ut)*100+'%';$('hp').style.width=P.hp+'%';$('sh').style.width=P.sh+'%';$('downed').style.display=P.down?'block':'none';$('downed').textContent=P.down?'DOWNED　蘇生待ち '+Math.max(0,Math.ceil(P.downTimer))+'秒　/　味方が近くでF長押し':'';
+function hud(){const progressRoot=$('progressHud');if(progressRoot)progressRoot.style.display=state==='play'?'block':'none';const assistantRoot=$('gameAssistant');if(assistantRoot)assistantRoot.style.display=state==='play'?'block':'none';buildHudUpdate();const c=curW();drawSnd2();$('kbox').innerHTML='<div style="font-size:11px;opacity:.8">キル</div>'+kills+(NET.on?'<div style="font-size:11px;opacity:.8">PARTY '+NET.code.toUpperCase()+'</div>':'');const cz=Math.max(8,2*(P.sprd||.004)*(innerHeight/2)/Math.tan(cam.fov*Math.PI/360)),ce=$('cross');crossR=cz/2;ce.style.width=ce.style.height=cz+'px';ce.style.margin=-cz/2+'px';$('usebar').style.display=P.use>0?'block':'none';if(P.use>0)$('usebar').firstChild.style.width=(1-P.use/P.ut)*100+'%';$('hp').style.width=P.hp+'%';$('sh').style.width=P.sh+'%';$('downed').style.display=P.down?'block':'none';$('downed').textContent=P.down?'DOWNED　蘇生待ち '+Math.max(0,Math.ceil(P.downTimer))+'秒　/　味方が近くでF長押し':'';
 $('top').innerHTML='生存: '+(bots.filter(b=>!b.dead).length+(P.alive?1:0))+' / '+total+'<br>キル: '+kills+'<br>'+(S.st==='wait'?'ストーム縮小まで ':'縮小中 ')+Math.max(0,Math.ceil((S.st==='wait'?PH[Math.min(S.i,4)][0]:PH[Math.min(S.i,4)][1])-S.t))+'s';
 $('ammo').innerHTML=c?c.w.mag+' / '+P.ammo[c.k]+'<div style="font-size:14px;color:#'+RA[c.w.r].c.toString(16).padStart(6,'0')+'">'+RA[c.w.r].n+' '+c.d.n+(P.rl>0?' (リロード)':'')+'</div>':HL[ck()]?'<div style="font-size:16px">'+HL[ck()].n+' x'+P.heal[ck()]+(P.use>0?' 使用中...':' (Eで使用)')+'</div>':'';
 if(hudT<=0){hudT=.1;let h='';CK.forEach((k,i)=>{let t=['ツルハシ','','','','','回復'][i],col='#555';if(W[k]){const w=P.w[k];t=w?RA[w.r].n+'<br>'+W[k].n:'---';if(w)col='#'+RA[w.r].c.toString(16).padStart(6,'0')}else if(k==='heal')t='回復<br>薬'+P.heal.med+' 盾'+P.heal.shd;h+='<div class="sl'+(P.cur===i?' on':'')+'" style="border-bottom-color:'+col+'">'+(i+1)+' '+t+'</div>'});$('slots').innerHTML=slotsHTML();$('resources').innerHTML='資材　🪵 木材 <b>'+Math.floor(P.wood)+'</b>';
