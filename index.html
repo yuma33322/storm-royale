@@ -699,6 +699,44 @@ function hits(p,hg){for(const b of near(p.x,p.z))if(ov(p,b)&&b.y1>p.y+.05&&b.y0<
 function gY(p){let g=H(p.x,p.z);for(const b of near(p.x,p.z))if(ov(p,b)&&b.y1<=p.y+.7&&b.y1>g)g=b.y1;return g}
 function stp(p,dx,dz,hg){for(const ax of[0,1]){const d=ax?dz:dx;if(!d)continue;if(ax)p.z+=d;else p.x+=d;const b=hits(p,hg);
 if(b){let ok=0;if(b.y1-p.y<=.7){const o=p.y;p.y=b.y1;if(hits(p,hg))p.y=o;else ok=1}if(!ok){if(ax)p.z-=d;else p.x-=d}}}}
+function rayRange1D(origin,dir,min,max){
+if(Math.abs(dir)<.0001)return origin>=min&&origin<=max?[-Infinity,Infinity]:null;
+const a=(min-origin)/dir,b=(max-origin)/dir;
+return [Math.min(a,b),Math.max(a,b)];
+}
+function tryMantle(dx,dz,hg){
+let len=Math.hypot(dx,dz);
+if(len<.15){dx=-Math.sin(P.yaw);dz=-Math.cos(P.yaw);len=Math.hypot(dx,dz)}
+if(len<.01)return false;
+dx/=len;dz/=len;
+let best=null;
+for(const b of near(P.p.x,P.p.z)){
+if(!b||!b.m||b.tree)continue;
+const rx=rayRange1D(P.p.x,dx,b.x0-RAD,b.x1+RAD);
+const rz=rayRange1D(P.p.z,dz,b.z0-RAD,b.z1+RAD);
+if(!rx||!rz)continue;
+const entry=Math.max(0,rx[0],rz[0]),exit=Math.min(rx[1],rz[1]);
+if(entry>exit||entry>1.15||exit<0)continue;
+const rise=b.y1-P.p.y;
+if(rise<.12||rise>2.2)continue;
+const push=entry+RAD+.12;
+const insetX=Math.min(.12,Math.max(0,(b.x1-b.x0-.04)/2));
+const insetZ=Math.min(.12,Math.max(0,(b.z1-b.z0-.04)/2));
+const tx=cl(P.p.x+dx*push,b.x0+insetX,b.x1-insetX);
+const tz=cl(P.p.z+dz*push,b.z0+insetZ,b.z1-insetZ);
+const top=gY({x:tx,z:tz,y:b.y1+.5});
+if(!Number.isFinite(top)||Math.abs(top-b.y1)>.35)continue;
+const end=V(tx,top,tz);
+if(hits(end,hg))continue;
+const score=entry+Math.abs(rise-1.25)*.12;
+if(!best||score<best.score)best={end,score};
+}
+if(!best)return false;
+P.mantle={from:P.p.clone(),to:best.end,t:0,duration:.24};
+P.vy=0;P.ground=0;P.jumpCount=2;
+msg('よじ登り！');
+return true;
+}
 // ---- world
 function tree(x,z){const y=H(x,z),b=addBox(x,y-.4,z,.8,4.4,.8,0x6b4423,{hp:8,tree:1});const l=new T.Group(),cc=[0x2f8a3a,0x3a9a44,0x45aa4e][Math.floor(Math.random()*3)];[[2.8,4,5],[2.2,3.6,8],[1.5,3,10.5]].forEach(q=>{const c=new T.Mesh(new T.ConeGeometry(q[0],q[1],8),mat(cc));c.position.y=q[2]-4.4;c.castShadow=false;l.add(c)});l.position.set(x,y+4.4,z);scene.add(l);b.ex=l}
 const items=[],flying=[],lids=[];
@@ -1389,17 +1427,28 @@ function updP(dt){const jumpNow=jumpPressed;jumpPressed=false;if(!P.alive)return
 let dx=-sn*f+cs*s,dz=-cs*f-sn*s;const l=Math.hypot(dx,dz);if(l>0){dx/=l;dz/=l}P.mv=l>0;ads=keys.KeyQ&&!P.air&&(P.cur>=1&&P.cur<=4);updSpread(dt);
 const want=keys.ControlLeft?1:0;if(want)P.crouch=1;else if(P.crouch&&!hits(P.p,1.8))P.crouch=0;const hg=P.crouch?1.1:1.8;
 let sp=P.crouch?2.6:keys.ShiftLeft?8.5:5.5;if(ads)sp*=.6;
-if(P.air){
+if(P.mantle){
+const m=P.mantle;
+m.t=Math.min(m.duration,m.t+dt);
+const t=m.t/m.duration,e=t*t*(3-2*t);
+P.p.lerpVectors(m.from,m.to,e);
+P.p.y+=Math.sin(Math.PI*t)*.2;
+if(t>=1){
+P.p.copy(m.to);P.mantle=null;P.vy=0;P.ground=1;P.jumpCount=0;
+}
+}else if(P.air){
 P.jumpCount=0;
 P.p.x+=dx*18*dt;P.p.z+=dz*18*dt;P.p.y-=(keys.Space?30:14)*dt;
 if(P.p.y<=gY(P.p)+.05){P.air=0;P.p.y=gY(P.p);P.ground=1;P.jumpCount=0;msg('着地！ 武器を探そう(Fで拾う)')}
 }
 else{
 stp(P.p,dx*sp*dt,dz*sp*dt,hg);
+let mantleStarted=false;
 if(jumpNow&&!P.crouch){
 if(P.ground){P.vy=7.8;P.ground=0;P.jumpCount=1}
-else if(P.jumpCount===1){P.vy=7.3;P.jumpCount=2;msg('ダブルジャンプ！')}
+else if(P.jumpCount===1)mantleStarted=tryMantle(dx,dz,hg);
 }
+if(!mantleStarted){
 const g0=gY(P.p);
 if(P.ground&&P.vy<=0&&P.p.y>g0&&P.p.y-g0<.6)P.p.y=g0;
 P.vy-=22*dt;const oy=P.p.y;P.p.y+=P.vy*dt;
@@ -1407,6 +1456,7 @@ if(P.vy>0&&hits(P.p,hg)){P.p.y=oy;P.vy=0}
 const g=gY(P.p);
 if(P.p.y<=g){P.p.y=g;P.vy=0;P.ground=1;P.jumpCount=0}
 else P.ground=0
+}
 }
 P.p.x=cl(P.p.x,-248,248);P.p.z=cl(P.p.z,-248,248);P.cd-=dt;
 if(P.rl>0){P.rl-=dt;const c=curW();if(!c)P.rl=0;else if(P.rl<=0){const n=Math.min(c.d.mag-c.w.mag,P.ammo[c.k]);c.w.mag+=n;P.ammo[c.k]-=n}}
