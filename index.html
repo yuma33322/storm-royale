@@ -97,7 +97,15 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 <div class="admin-head"><div><h1>STORM ROYALE ADMIN</h1><div class="admin-muted">管理者専用 · 登録プレイヤー管理</div></div><button onclick="closeAdminPanel()" style="background:#526174">閉じる</button></div>
 <div id="adminLogin" class="admin-login"><h2>管理者認証</h2><div class="admin-muted">管理者パスワードを入力してください。</div><input id="adminPassword" type="password" autocomplete="current-password" placeholder="管理者パスワード"><div id="adminLoginError" class="admin-error"></div><button onclick="adminLogin()" style="width:100%">ログイン</button><div class="admin-muted" style="margin-top:12px">隠しコマンドだけでは開けません。サーバー認証が必要です。</div></div>
 <div id="adminDashboard" style="display:none"><div class="admin-tools"><input id="adminSearch" maxlength="64" placeholder="ユーザー名またはプレイヤーIDで検索"><button onclick="adminSearchUsers()">検索</button><button onclick="adminLoadUsers(0)">一覧を更新</button></div><div id="adminSummary" class="admin-stat">ユーザー情報を読み込み中...</div><div class="admin-table-wrap"><table><thead><tr><th>ユーザー名</th><th>プレイヤーID</th><th>登録日時</th><th>状態</th><th>アカウント操作</th></tr></thead><tbody id="adminUsers"><tr><td colspan="5">読み込み中...</td></tr></tbody></table></div><div class="admin-pager"><button id="adminPrev" onclick="adminLoadUsers(Math.max(0,adminOffset-100))" disabled>前へ</button><span id="adminPageLabel">1ページ目</span><button id="adminNext" onclick="adminLoadUsers(adminOffset+100)" disabled>次へ</button></div><div class="admin-muted" style="margin-top:12px">登録情報の閲覧と検索ができます。パスワードや認証トークンは表示しません。</div></div>
-</div></div><div id="end" class="pn" style="display:none"></div>
+</div></div><div id="bannedOverlay" class="pn" style="display:none;z-index:10000;background:radial-gradient(circle at 50% 28%,#3b1018,#050509 72%);padding:24px;box-sizing:border-box">
+  <div style="width:min(620px,94vw);padding:34px 26px;background:#160d12;border:1px solid #a83e50;border-radius:18px;box-shadow:0 20px 90px #000;text-align:center">
+    <div style="font-size:54px;line-height:1;color:#ff667d">⛔</div>
+    <h1 style="font-size:30px;letter-spacing:1px;color:#ff8090;margin:18px 0 8px">このアカウントは利用停止です</h1>
+    <p style="color:#e6cbd0;margin:0 0 12px">このアカウントではゲームをプレイできません。</p>
+    <p id="bannedReason" style="font-size:13px;color:#bfa7ad;margin:0"></p>
+    <p style="font-size:12px;color:#95838a;margin-top:22px">心当たりがない場合はゲーム管理者にお問い合わせください。</p>
+  </div>
+</div><div id="end" class="pn" style="display:none"></div>
 <script>
 /* 自前サーバー用: Claudeのページ以外で動くときは、WebSocketで部屋の通信を行う */
 if(typeof claude==='undefined'){window.claude={use:async n=>{if(n!=='room')return null;return{join:name=>new Promise((res,rej)=>{
@@ -106,7 +114,7 @@ const room={name,get peerId(){return me},presence:p=>{for(const k in p){if(p[k]=
 peers:()=>peers,onPeers:h=>{hs.push(h);return()=>{hs=hs.filter(x=>x!==h)}},connected:()=>ws.readyState===1,leave:async()=>ws.close()};
 ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.t==='hello'){me=d.id;ws.send(JSON.stringify({t:'join',name}))}
 else if(d.t==='peers'){peers=d.list.map(x=>({peer:x.peer,isMe:x.peer===me,sameTab:x.peer===me,kind:'viewer',guest:false,by:null,presence:x.presence}));if(!done){done=true;res(room)}hs.forEach(h=>h({peers}))}};
-ws.onerror=()=>rej(new Error('ws'));setTimeout(()=>{if(!done)rej(new Error('timeout'))},10000)})}}}}
+ws.onerror=()=>rej(new Error('ws'));ws.onclose=event=>{if(event.code===4403)showBannedScreen('このアカウントは利用停止です。')};setTimeout(()=>{if(!done)rej(new Error('timeout'))},10000)})}}}}
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -213,12 +221,32 @@ function snd(v=.3,len=.12){try{if(!nb){nb=AC.createBuffer(1,AC.sampleRate*.3,AC.
 const s=AC.createBufferSource(),g=AC.createGain();s.buffer=nb;g.gain.value=v;s.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
 const NET={r:null,code:'',host:false,on:0,rm:{},seed:0,peerId:'',name:'P'+Math.floor(Math.random()*900+100)},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
-const ACCOUNT={id:'',token:'',user:null,ready:null};
+const ACCOUNT={id:'',token:'',user:null,ready:null,banned:false,banMessage:''};
 function saveAccount(){try{localStorage.setItem('stormRoyaleAccount',JSON.stringify({id:ACCOUNT.id,token:ACCOUNT.token}))}catch(e){}}
 function readAccount(){try{const a=JSON.parse(localStorage.getItem('stormRoyaleAccount')||'null');if(a&&a.id&&a.token){ACCOUNT.id=a.id;ACCOUNT.token=a.token}}catch(e){}}
 function accountHeaders(){return {'Content-Type':'application/json','Authorization':'Bearer '+ACCOUNT.token}}
-async function apiCall(path,body,method){const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:accountHeaders(),body:body?JSON.stringify(body):undefined,cache:'no-store'});const d=await r.json().catch(()=>({error:'サーバー応答を読み取れません'}));if(!r.ok){const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;e.code=d.code||'';throw e}return d}
-async function ensureAccount(){if(ACCOUNT.ready)return ACCOUNT.ready;ACCOUNT.ready=(async()=>{readAccount();if(ACCOUNT.token){try{const d=await apiCall('/api/me');ACCOUNT.user=d.user;ACCOUNT.id=d.user.id;NET.name=d.user.name;return d.user}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)throw e;ACCOUNT.id='';ACCOUNT.token=''}}const d=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:NET.name})});const a=await d.json();if(!d.ok)throw new Error(a.error||'アカウント登録に失敗しました');ACCOUNT.id=a.id;ACCOUNT.token=a.token;ACCOUNT.user={id:a.id,name:a.name};NET.name=a.name;saveAccount();return ACCOUNT.user})();try{return await ACCOUNT.ready}catch(e){ACCOUNT.ready=null;throw e}}
+async function apiCall(path,body,method){const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:accountHeaders(),body:body?JSON.stringify(body):undefined,cache:'no-store'});const d=await r.json().catch(()=>({error:'サーバー応答を読み取れません'}));if(!r.ok){const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;e.code=d.code||'';if(e.code==='ACCOUNT_BANNED'){showBannedScreen(e.message)}throw e}return d}
+async function ensureAccount(){if(ACCOUNT.banned)throw Object.assign(new Error(ACCOUNT.banMessage||'このアカウントは利用停止です。'),{code:'ACCOUNT_BANNED',status:403});if(ACCOUNT.ready)return ACCOUNT.ready;ACCOUNT.ready=(async()=>{readAccount();if(ACCOUNT.token){try{const d=await apiCall('/api/me');ACCOUNT.user=d.user;ACCOUNT.id=d.user.id;NET.name=d.user.name;return d.user}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403){ACCOUNT.banned=true;ACCOUNT.banMessage=e.message||'このアカウントは利用停止です。';showBannedScreen(ACCOUNT.banMessage);throw e}ACCOUNT.id='';ACCOUNT.token=''}}const d=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:NET.name})});const a=await d.json();if(!d.ok)throw new Error(a.error||'アカウント登録に失敗しました');ACCOUNT.id=a.id;ACCOUNT.token=a.token;ACCOUNT.user={id:a.id,name:a.name};NET.name=a.name;saveAccount();return ACCOUNT.user})();try{return await ACCOUNT.ready}catch(e){ACCOUNT.ready=null;if(e.code==='ACCOUNT_BANNED'||e.status===403){ACCOUNT.banned=true;ACCOUNT.banMessage=e.message||'このアカウントは利用停止です。';showBannedScreen(ACCOUNT.banMessage)}throw e}}
+function showBannedScreen(message){
+  ACCOUNT.banned=true;
+  ACCOUNT.banMessage=message||'このアカウントは利用停止です。';
+  const overlay=document.getElementById('bannedOverlay');
+  if(!overlay)return;
+  ['menu','lobby','friends','friendChatModal','adminOverlay','inv','end'].forEach(id=>{
+    const element=document.getElementById(id);
+    if(element)element.style.display='none';
+  });
+  const reason=document.getElementById('bannedReason');
+  if(reason)reason.textContent=ACCOUNT.banMessage.includes('理由：')?ACCOUNT.banMessage.split('理由：').slice(1).join('理由：'):'';
+  overlay.style.display='flex';
+  state='banned';
+  if(document.exitPointerLock)document.exitPointerLock();
+  if(NET.r){try{NET.r.leave()}catch(_){}NET.r=null;}
+  NET.on=0;
+  P.alive=0;
+  md=0;
+  build=0;
+}
 function copyPlayerId(){if(!ACCOUNT.id)return;const value=ACCOUNT.id;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(value).then(()=>msg('プレイヤーIDをコピーしました')).catch(()=>msg('ID: '+value));else msg('ID: '+value)}
 let friendReturn='menu';
 function openFriends(){friendReturn=NET.r?'lobby':'menu';$('menu').style.display='none';$('lobby').style.display='none';$('friends').style.display='flex';refreshFriends();}
@@ -232,14 +260,14 @@ function randomPartyCode(){const chars='abcdefghjkmnpqrstuvwxyz23456789';let s='
 async function inviteFriend(id){try{if(!ACCOUNT.token)await ensureAccount();if(!NET.r||!NET.code){$('friends').style.display='none';$('lobby').style.display='flex';NET.host=true;const ok=await joinParty(randomPartyCode(),true);if(!ok)throw new Error('パーティを作成できませんでした')}await apiCall('/api/invites',{targetId:id,code:NET.code});$('friendStatus').textContent='パーティ招待を送信しました。コード '+NET.code.toUpperCase();await refreshFriends()}catch(e){$('friendStatus').textContent=e.message}}
 async function respondPartyInvite(id,accept){try{const d=await apiCall('/api/invites/respond',{inviteId:id,accept});if(accept&&d.code){$('friends').style.display='none';$('lobby').style.display='flex';$('lbtn').style.display='block';$('jc').value=d.code.toUpperCase();await joinParty(d.code,false)}await refreshFriends()}catch(e){$('friendStatus').textContent=e.message}}
 async function refreshFriends(){if(!$('friends'))return;try{await ensureAccount();$('myPlayerId').textContent=ACCOUNT.id;$('friendStatus').textContent='接続中 · プレイヤーIDを友達に共有できます。';const d=await apiCall('/api/friends');$('friendRequests').innerHTML=d.incoming.length?d.incoming.map(r=>'<div class="friend-row"><div class="who"><b>'+esc(r.fromName)+'</b><br><small>'+esc(r.from)+'</small></div><div class="friend-actions"><button onclick="respondFriendRequest(&quot;'+r.id+'&quot;,true)">承認</button><button onclick="respondFriendRequest(&quot;'+r.id+'&quot;,false)" style="background:#5b6573">拒否</button></div></div>').join(''):'<div class="friend-empty">届いた申請はありません。</div>';$('friendList').innerHTML=d.friends.length?d.friends.map(u=>friendRow(u,'<button onclick="openFriendChat(&quot;'+u.id+'&quot;)">チャット</button><button onclick="inviteFriend(&quot;'+u.id+'&quot;)">チームに招待</button><button onclick="removeFriend(&quot;'+u.id+'&quot;)" style="background:#5b6573">削除</button>')).join(''):'<div class="friend-empty">まだフレンドがいません。上の検索から追加できます。</div>';const inv=await apiCall('/api/invites');$('partyInvites').innerHTML=inv.invites.length?inv.invites.map(i=>'<div class="friend-row"><div class="who"><b>'+esc(i.fromName)+'</b><br><small>パーティコード '+esc(i.code.toUpperCase())+'</small></div><div class="friend-actions"><button onclick="respondPartyInvite(&quot;'+i.id+'&quot;,true)">参加</button><button onclick="respondPartyInvite(&quot;'+i.id+'&quot;,false)" style="background:#5b6573">拒否</button></div></div>').join(''):'<div class="friend-empty">新しい招待はありません。</div>'}catch(e){$('friendStatus').textContent='接続できません：'+e.message;$('myPlayerId').textContent='未接続'}}
-ensureAccount().then(()=>heartbeat()).catch(e=>{console.warn('account init:',e.message);if(e.code==='ACCOUNT_BANNED')msg('このアカウントは利用停止中です。管理者にお問い合わせください。')});
-async function heartbeat(){try{await ensureAccount();await apiCall('/api/heartbeat',{})}catch(e){console.warn('heartbeat:',e.message)}}
+ensureAccount().then(()=>heartbeat()).catch(e=>{console.warn('account init:',e.message);if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message)});
+async function heartbeat(){try{await ensureAccount();await apiCall('/api/heartbeat',{})}catch(e){console.warn('heartbeat:',e.message);if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message)}}
 setInterval(heartbeat,20000);
 setInterval(()=>{if(ACCOUNT.token){if($('friends').style.display==='flex')refreshFriends();else apiCall('/api/invites').then(d=>{if(d.invites&&d.invites.length)msg('フレンドからパーティ招待が届いています。フレンドリストを確認！')}).catch(()=>{})}},7000);
 
 function mb(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let srng=null,nT=0,shotId=0,lastShot=null;const SR=(a,b)=>a+(srng?srng():Math.random())*(b-a);
-async function joinParty(code,host){code=(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(code.length<4){$('lmsg').textContent='コードは4文字です';return}$('lmsg').textContent='接続中...';
+async function joinParty(code,host){if(ACCOUNT.banned)return;$('lmsg').textContent='接続中...';try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);else $('lmsg').textContent='アカウント確認に失敗しました。';return}code=(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(code.length<4){$('lmsg').textContent='コードは4文字です';return}$('lmsg').textContent='接続中...';
 try{await ensureAccount();const R0=await claude.use('room');if(!R0)throw new Error('オンライン機能を使えません');NET.r=await R0.join('party-'+code)}catch(e){$('lmsg').textContent=e.message||'オンライン機能を使えません（アカウントまたはサーバー接続を確認してください）';return}
 NET.code=code;NET.host=!!host;NET.peerId=NET.r.peerId||'';NET.r.presence({nm:NET.name,hs:host?1:0,go:null});NET.r.onPeers(()=>lobbyUpd());lobbyUpd();$('lbtn').style.display='none';return true}
 function mkParty(){joinParty(Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join(''),true)}
@@ -247,7 +275,7 @@ function lobbyUpd(){if(state!=='menu')return;const ps=NET.r.peers().filter(p=>p.
 $('lmem').innerHTML='メンバー '+ps.length+'/4'+ps.map(p=>'<div>'+(p.isMe?'★ あなた':'フレンド')+' '+esc(p.presence.nm||'')+(p.presence.hs?' (ホスト)':'')+'</div>').join('');
 if(NET.host)$('lgo').innerHTML=ps.length>4?'人数オーバーです':'<button onclick="goParty(2)">デュオで出発</button><button onclick="goParty(4)">スクワッドで出発</button>';else $('lgo').textContent='ホストの出発を待っています...';
 const h=ps.find(p=>!p.isMe&&p.presence.go);if(!NET.host&&h){NET.seed=h.presence.go.seed;NET.on=1;start(h.presence.go.n)}}
-function goParty(n){const ps=NET.r.peers().filter(p=>p.kind==='viewer');if(ps.length>4)return;if(ps.length>2)n=4;NET.seed=1+Math.floor(Math.random()*1e9);NET.on=1;NET.r.presence({go:{n,seed:NET.seed}});start(n)}
+async function goParty(n){try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);return}if(ACCOUNT.banned||!NET.r)return;const ps=NET.r.peers().filter(p=>p.kind==='viewer');if(ps.length>4)return;if(ps.length>2)n=4;NET.seed=1+Math.floor(Math.random()*1e9);NET.on=1;NET.r.presence({go:{n,seed:NET.seed}});start(n)}
 function rmRemote(b){if(b.dead)return;b.dead=1;scene.remove(b.g);b.ms.forEach(m=>{const i=bmesh.indexOf(m);if(i>=0)bmesh.splice(i,1)})}
 function netTick(dt){if(!NET.on)return;nT-=dt;if(nT<=0){nT=.1;NET.r.presence({x:+P.p.x.toFixed(2),y:+P.p.y.toFixed(2),z:+P.p.z.toFixed(2),yw:+P.yaw.toFixed(2),hp:Math.ceil(P.hp),al:P.alive?(P.down?2:1):0,dn:P.down?Math.ceil(P.downTimer):0,rvTo:P.reviveTarget||null,rv:+(P.reviveT||0).toFixed(2),sh:lastShot,nm:NET.name})}
 const ps=NET.r.peers(),ids=new Set(ps.map(p=>p.peer));P.reviveReceived=0;for(const peer of ps){if(!peer.isMe&&peer.presence&&peer.presence.rvTo===NET.peerId)P.reviveReceived=Math.max(P.reviveReceived,Math.min(5,+peer.presence.rv||0))}if(P.down&&P.reviveReceived>=5)finishRevive();if(P.down&&!ps.some(peer=>!peer.isMe&&peer.presence&&peer.presence.al===1))die(true);for(const id in NET.rm){const b=NET.rm[id];if(!ids.has(id)&&!b.dead){rmRemote(b);msg('フレンドが退出しました')}}
@@ -353,7 +381,7 @@ function nearestDownedFriend(){if(!NET.on)return null;let best=null,dist=4.6;for
 function updateRevive(dt){if(!NET.on||!NET.r||!P.alive||P.down)return;const target=keys.KeyF?nearestDownedFriend():null;if(target){if(P.reviveTarget!==target.id){P.reviveTarget=target.id;P.reviveT=0}P.reviveT=Math.min(5,P.reviveT+dt);NET.r.presence({rvTo:target.id,rv:+P.reviveT.toFixed(2)});$('msg').textContent='蘇生中 '+Math.floor(P.reviveT/5*100)+'%（Fキー長押し）'}else if(P.reviveTarget){P.reviveTarget='';P.reviveT=0;NET.r.presence({rvTo:null,rv:0})}}
 function over(w){state='over';document.exitPointerLock&&document.exitPointerLock();const e=$('end');e.style.display='flex';
 const rank=bots.filter(b=>!b.dead).length+(P.alive?1:0);e.style.background=w?'radial-gradient(circle,#7a5400dd,#000e)':'#000c';e.innerHTML=w?'<div class="vic"><div class="v1">#1</div><h1>VICTORY ROYALE</h1><div class="v2">ビクトリーロイヤル！ 1位</div><div>キル数: '+kills+' / 生存時間: '+Math.floor(T0/60)+'分'+Math.floor(T0%60)+'秒</div></div>':'<h1 style="color:#f66">ELIMINATED</h1><div>順位: '+(rank+(P.alive?0:1))+' 位 / '+kills+' キル</div>';e.innerHTML+='<button onclick="location.reload()">もう一度</button>'}
-function start(n){AC.resume();teamSize=n;$('menu').style.display='none';$('lobby').style.display='none';const rr=Math.random;if(NET.seed){Math.random=mb(NET.seed);srng=mb(NET.seed^0x9e3779b9)}buildWorld();Math.random=rr;total=48;const allies=n-1,en=total-1-allies;
+async function start(n){if(ACCOUNT.banned)return;try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);else msg('サーバーに接続できないためゲームを開始できません。');return}if(ACCOUNT.banned)return;AC.resume();teamSize=n;$('menu').style.display='none';$('lobby').style.display='none';const rr=Math.random;if(NET.seed){Math.random=mb(NET.seed);srng=mb(NET.seed^0x9e3779b9)}buildWorld();Math.random=rr;total=48;const allies=n-1,en=total-1-allies;
 const fr=NET.on?NET.r.peers().filter(p=>!p.isMe&&p.kind==='viewer'):[];for(let i=0;i<allies-fr.length;i++)mkBot(R(-30,30),R(-30,30),0,1);fr.forEach(p=>{const b=mkBot(p.presence.x||0,p.presence.z||0,0,1);b.remote=1;NET.rm[p.peer]=b});for(let i=0;i<en;i++){let x,z;do{x=R(-220,220);z=R(-220,220)}while(Math.hypot(x,z)<40);mkBot(x,z,1+Math.floor(i/n),0)}
 P.p.set(SR(-120,120)+R(-4,4),H(0,0)+130,SR(-80,120)+R(-4,4));bots.filter(b=>b.ally&&!b.remote).forEach(b=>b.p.set(P.p.x,0,P.p.z));
 state='play';checkEnd();ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();msg('降下中！ WASDで着地点を調整');last=performance.now();loop()}
