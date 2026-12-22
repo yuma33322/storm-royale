@@ -718,7 +718,7 @@ wss.on('connection', async (ws, req) => {
       const sender = current && current.get(id);
       if (!sender) return;
       const type = String(data.payload.type || '');
-      const hostOnly = ['bots', 'drop', 'matchEnd', 'playerDamage', 'kill', 'buildPlaced', 'buildRemoved', 'buildDenied'];
+      const hostOnly = ['bots', 'drop', 'matchEnd', 'playerDamage', 'playerHitConfirm', 'ffaPlacement', 'kill', 'buildPlaced', 'buildRemoved', 'buildDenied'];
       const peerRequests = ['buildRequest', 'buildRemoveRequest', 'playerHit'];
       if (hostOnly.includes(type) && !sender.pres.hs) return;
       if (type === 'botHit') {
@@ -762,6 +762,8 @@ wss.on('connection', async (ws, req) => {
       } else if (!hostOnly.includes(type)) return;
       if (type === 'bots' && (!Array.isArray(data.payload.bots) || data.payload.bots.length > 60)) return;
       if (type === 'matchEnd' && typeof data.payload.win !== 'boolean') return;
+      if (type === 'ffaPlacement' && (typeof data.payload.target !== 'string' || !Number.isInteger(data.payload.placement) || data.payload.placement < 1 || data.payload.placement > 8)) return;
+      if (type === 'playerHitConfirm' && (typeof data.payload.attacker !== 'string' || typeof data.payload.target !== 'string' || !Number.isFinite(Number(data.payload.damage)) || Number(data.payload.damage) <= 0 || Number(data.payload.damage) > 160)) return;
       if (type === 'buildPlaced') {
         const piece = data.payload.piece;
         if (!piece || typeof piece !== 'object' || Array.isArray(piece)) return;
