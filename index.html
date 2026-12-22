@@ -1625,10 +1625,10 @@ NET.on=1;
 NET.r.presence({go:{n:1,seed:NET.seed,mode:'ffa'}});
 start(1,'ffa');
 }
-function rmRemote(b){if(b.dead)return;b.dead=1;scene.remove(b.g);b.ms.forEach(m=>{const i=bmesh.indexOf(m);if(i>=0)bmesh.splice(i,1)})}
+function rmRemote(b){if(!b)return;b.dead=1;scene.remove(b.g);if(b.nameTagEl){b.nameTagEl.remove();b.nameTagEl=null}b.ms.forEach(m=>{const i=bmesh.indexOf(m);if(i>=0)bmesh.splice(i,1)})}
 function netTick(dt){if(!NET.on)return;nT-=dt;if(nT<=0){nT=.1;NET.r.presence({stage:'match',mode:NET.mode,x:+P.p.x.toFixed(2),y:+P.p.y.toFixed(2),z:+P.p.z.toFixed(2),yw:+P.yaw.toFixed(2),hp:Math.ceil(P.hp),shield:Math.ceil(P.sh),al:P.alive?(P.down?2:1):0,dn:P.down?Math.ceil(P.downTimer):0,rvTo:P.reviveTarget||null,rv:+(P.reviveT||0).toFixed(2),sh:lastShot,nm:NET.name,mode:NET.mode,ready:NET.mode==='ffa'?1:0})}
 const ps=NET.r.peers(),ids=new Set(ps.map(p=>p.peer));const serverHost=ps.find(p=>p.presence&&p.presence.hs);if(serverHost){const amHost=!!serverHost.isMe;if(amHost!==NET.host){NET.host=amHost;if(NET.host)bots.filter(b=>b.team!==0&&!b.dead).forEach(b=>{b.remote=0})}}P.reviveReceived=0;for(const peer of ps){if(!peer.isMe&&peer.presence&&peer.presence.rvTo===NET.peerId)P.reviveReceived=Math.max(P.reviveReceived,Math.min(5,+peer.presence.rv||0))}if(P.down&&P.reviveReceived>=5)finishRevive();if(P.down&&!ps.some(peer=>!peer.isMe&&peer.presence&&peer.presence.al===1))die(true);for(const id in NET.rm){const b=NET.rm[id];if(!ids.has(id)&&!b.dead){rmRemote(b);msg('フレンドが退出しました')}}
-for(const p of ps){if(p.isMe)continue;const b=NET.rm[p.peer],s=p.presence;if(!b||b.dead||s.x===undefined)continue;if(s.al===0){rmRemote(b);msg('フレンドが脱落した！');continue}
+for(const p of ps){if(p.isMe)continue;const b=NET.rm[p.peer],s=p.presence;if(!b||b.dead||s.x===undefined)continue;if(s.nm&&s.nm!==b.playerName){b.playerName=s.nm;setPlayerNameTag(b,s.nm)}if(s.al===0){rmRemote(b);msg('フレンドが脱落した！');continue}
 const k=Math.min(1,dt*10);b.p.x+=(s.x-b.p.x)*k;b.p.y+=(s.y-b.p.y)*k;b.p.z+=(s.z-b.p.z)*k;b.g.rotation.y=s.yw;b.g.rotation.z=s.al===2?Math.PI/2:0;b.down=s.al===2;if(NET.mode==='ffa'&&NET.host&&b.playerAvatar){const ph=Number(s.hp),psh=Number(s.shield);if(Number.isFinite(ph)&&ph!==b._presenceHp){b.hp=ph;b._presenceHp=ph}if(Number.isFinite(psh)&&psh!==b._presenceShield){b.sh=psh;b._presenceShield=psh}}else{b.hp=Number.isFinite(s.hp)?s.hp:100;b.sh=Number.isFinite(s.shield)?s.shield:0}
 if(s.sh&&s.sh.i!==b.si){b.si=s.sh.i;const shotA=V(...s.sh.a),shotB=V(...s.sh.b);tracer(shotA,clipShotToWorld(shotA,shotB),0x66ccff);snd(.15)}}if(NET.host&&(state==='play'||(NET.mode==='ffa'&&state==='over')))checkEnd();syncGameWorld(dt);}
 const sctx=$('snd').getContext('2d'),snds=[];
@@ -1639,6 +1639,7 @@ for(let i=snds.length-1;i>=0;i--){const s=snds[i],age=T0-s.t0;if(age>s.life){snd
 const dx=s.x-P.p.x,dz=s.z-P.p.z,fx=-dx*sn-dz*cs,rx=dx*cs-dz*sn,a=Math.atan2(rx,fx),px=cx+Math.sin(a)*Rr,py=cx-Math.cos(a)*Rr,sz=cl(10-Math.hypot(dx,dz)/20,5,10);c.globalAlpha=1-age/s.life;
 if(s.type==='gun'){c.fillStyle='#ff5030';c.beginPath();c.arc(px,py,sz,0,7);c.fill();c.fillStyle='#fff';c.fillRect(px-sz*.65,py-sz*.3,sz*1.3,sz*.35);c.fillRect(px-sz*.4,py,sz*.3,sz*.5)}
 else{c.fillStyle='#fff';c.beginPath();c.ellipse(px-2,py-2,sz*.3,sz*.5,a,0,7);c.fill();c.beginPath();c.ellipse(px+3,py+3,sz*.3,sz*.5,a,0,7);c.fill()}c.globalAlpha=1}}
+let playerNameTagRoot=null,playerNameTagLosTimer=0;
 let crossR=20;
 function drawSnd2(){const c=sctx,cx=220,Rr=Math.max(105,crossR+70);c.clearRect(0,0,440,440);const sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
 for(let i=snds.length-1;i>=0;i--){const s=snds[i],age=T0-s.t0;if(age>s.life){snds.splice(i,1);continue}
@@ -1712,6 +1713,33 @@ const M=(w,h,d,x,y,z,col)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(col)
 g.position.set(x,safe.y,z);scene.add(g);
 const b={g,p:g.position,team,ally,hp:100,sh:Math.random()<.5?Math.round(R(25,60)):0,cd:R(0,1),th:0,tg:V(x,0,z),yaw:0,id:Math.random()*9,netId:++botIdCounter,ms:parts,dead:0};
 b.ms.forEach(m=>{m.castShadow=true;m.userData.bot=b;m.userData.head=m===head;bmesh.push(m)});bots.push(b);return b}
+function setPlayerNameTag(b,name){
+ if(!b||!b.g)return;
+ const label=String(name||'Player').trim().slice(0,24)||'Player';
+ if(!playerNameTagRoot){playerNameTagRoot=document.createElement('div');playerNameTagRoot.id='playerNameTags';Object.assign(playerNameTagRoot.style,{position:'fixed',inset:'0',zIndex:'18',pointerEvents:'none',overflow:'hidden'});document.body.appendChild(playerNameTagRoot)}
+ if(b.nameTagEl){b.nameTagEl.textContent=label;return}
+ const ally=NET.mode!=='ffa',el=document.createElement('div');el.textContent=label;
+ Object.assign(el.style,{position:'absolute',display:'none',transform:'translate(-50%,-100%)',padding:'3px 8px',borderRadius:'5px',font:'700 13px/1.15 system-ui,sans-serif',whiteSpace:'nowrap',color:'#fff',background:ally?'rgba(18,75,130,.9)':'rgba(120,25,34,.9)',border:'1px solid '+(ally?'rgba(145,210,255,.95)':'rgba(255,145,145,.95)'),textShadow:'0 1px 3px #000',boxShadow:'0 2px 5px #0008'});
+ playerNameTagRoot.appendChild(el);b.nameTagEl=el;
+}
+function updatePlayerNameTags(dt){
+ if(!playerNameTagRoot)return;
+ if(state!=='play'){for(const b of bots)if(b.nameTagEl)b.nameTagEl.style.display='none';return}
+ let checkLos=false;if(NET.mode==='ffa'){playerNameTagLosTimer-=dt;if(playerNameTagLosTimer<=0){playerNameTagLosTimer=.12;checkLos=true}}
+ for(const b of bots){
+  if(!b.playerAvatar||!b.nameTagEl)continue;
+  if(b.dead){b.nameTagEl.style.display='none';continue}
+  const head=b.p.clone().add(V(0,2.35,0)),screen=head.clone().project(cam);
+  const inView=screen.z>=-1&&screen.z<=1&&screen.x>=-1&&screen.x<=1&&screen.y>=-1&&screen.y<=1;
+  let visible=inView;
+  if(NET.mode==='ffa'){
+   if(checkLos)b._nameTagVisible=inView&&!blocked(cam.position,head);
+   visible=inView&&b._nameTagVisible===true;
+  }
+  if(!visible){b.nameTagEl.style.display='none';continue}
+  b.nameTagEl.style.display='block';b.nameTagEl.style.left=((screen.x*.5+.5)*innerWidth)+'px';b.nameTagEl.style.top=((-screen.y*.5+.5)*innerHeight)+'px';
+ }
+}
 function hitBot(b,d,pl,hd){if(b.playerAvatar){if(NET.mode==='ffa'&&pl===1)hitFFAPlayer(b,d,hd);return}if(b.dead)return;if(b.remote){if(NET.on&&!NET.host&&NET.r&&b.netId)NET.r.send({type:'botHit',id:b.netId,damage:Math.min(200,Math.max(0,+d||0)),head:!!hd});return}let sd=0;if(b.sh>0){const a=Math.min(b.sh,d);b.sh-=a;d-=a;sd=a}const hd2=Math.min(d,Math.max(b.hp,0));b.hp-=d;if(pl===1&&(sd>0||hd2>0)){const q=b.dn||(b.dn={hp:0,sh:0,hd:0,t:.07});q.hp+=hd2;q.sh+=sd;if(hd)q.hd=1}if(b.hp<=0){b.dead=1;scene.remove(b.g);b.ms.forEach(m=>{const ix=bmesh.indexOf(m);if(ix>=0)bmesh.splice(ix,1)});rnd(b.p.x,b.p.z,1);if(pl===1){kills++;msg('撃破！ '+kills+'キル')}if(NET.on&&NET.host&&b.lastHitBy&&NET.r)NET.r.send({type:'kill',target:b.lastHitBy});checkEnd()}}
 function blocked(a,b){const delta=b.clone().sub(a),distance=delta.length();if(!Number.isFinite(distance)||distance<=.2)return false;rc.set(a,delta.normalize());rc.near=.05;rc.far=Math.max(.05,distance-.2);return rc.intersectObjects(smesh,false).length>0}
 function updBot(b,dt){if(b.remote)return;b.cd-=dt;b.th-=dt;let tg=null,bd=60;
@@ -2065,7 +2093,7 @@ if(NET.mode==='ffa'){
   if(peer.isMe)continue;
   const otherSpawn=ffaSpawnPoint(peer.peer,peers);
   const b=mkBot(otherSpawn.x,otherSpawn.z,0,1);
-  b.remote=1;b.playerAvatar=1;b.playerPeer=peer.peer;b.playerName=(peer.presence&&peer.presence.nm)||'Player';
+  b.remote=1;b.playerAvatar=1;b.playerPeer=peer.peer;b.playerName=(peer.presence&&peer.presence.nm)||'Player';setPlayerNameTag(b,b.playerName);
   b.hp=Number.isFinite(peer.presence&&peer.presence.hp)?peer.presence.hp:100;
   b.sh=Number.isFinite(peer.presence&&peer.presence.shield)?peer.presence.shield:0;
   b._presenceHp=b.hp;b._presenceShield=b.sh;
@@ -2090,7 +2118,7 @@ if(NET.mode==='ffa'){
   const px=Number.isFinite(p.presence&&p.presence.x)?p.presence.x:0;
   const pz=Number.isFinite(p.presence&&p.presence.z)?p.presence.z:0;
   const b=mkBot(px,pz,0,1);
-  b.remote=1;b.playerAvatar=1;b.playerPeer=p.peer;b.playerName=(p.presence&&p.presence.nm)||'Player';
+  b.remote=1;b.playerAvatar=1;b.playerPeer=p.peer;b.playerName=(p.presence&&p.presence.nm)||'Player';setPlayerNameTag(b,b.playerName);
   NET.rm[p.peer]=b;
  });
  if(!NET.on||NET.host){
@@ -2318,7 +2346,7 @@ P.kick=Math.max(0,P.kick-dt*8);const k=ck();vm.visible=!buildMode;gun.visible=!b
 const nk=k+P.hs+(P.w[k]?P.w[k].r:'');if(nk!==vk){vk=nk;setVM(k)}
 adsK+=((ads?1:0)-adsK)*Math.min(1,dt*12);swT=Math.max(0,swT-dt*4);const bob=P.mv&&!P.air?Math.sin(T0*9)*.01:0;gun.scale.setScalar(1-adsK*.15);
 gun.position.set(.24*(1-adsK)+bob,-.21+.07*adsK+bob-swT*.35-(P.rl>0?.1:0),-.42+P.kick*.07);gun.rotation.set(k==='pick'?-P.kick*1.3:P.kick*.1+(P.rl>0?.35:0)+(HL[k]&&P.use>0?.9:0),0,k==='pick'?-.35:0);
-cam.updateMatrixWorld();if(buildMode)updateBuildPreview(dt);else if(buildPreviewMesh)buildPreviewMesh.visible=false;for(let i=dns.length-1;i>=0;i--){const d=dns[i];d.t+=dt;d.p.y+=dt*1.3;const v=d.p.clone().project(cam);if(d.t>.9){d.e.remove();dns.splice(i,1);continue}if(v.z>1){d.e.style.display='none';continue}d.e.style.display='block';d.e.style.left=(v.x*.5+.5)*innerWidth+'px';d.e.style.top=(-v.y*.5+.5)*innerHeight+'px';d.e.style.opacity=Math.min(1,(.9-d.t)*3)}
+cam.updateMatrixWorld();updatePlayerNameTags(dt);if(buildMode)updateBuildPreview(dt);else if(buildPreviewMesh)buildPreviewMesh.visible=false;for(let i=dns.length-1;i>=0;i--){const d=dns[i];d.t+=dt;d.p.y+=dt*1.3;const v=d.p.clone().project(cam);if(d.t>.9){d.e.remove();dns.splice(i,1);continue}if(v.z>1){d.e.style.display='none';continue}d.e.style.display='block';d.e.style.left=(v.x*.5+.5)*innerWidth+'px';d.e.style.top=(-v.y*.5+.5)*innerHeight+'px';d.e.style.opacity=Math.min(1,(.9-d.t)*3)}
 for(const b of bots)if(b.dn){b.dn.t-=dt;if(b.dn.t<=0||b.dead)flushDN(b)}
 sky.position.copy(cam.position);sun.position.set(P.p.x+50,P.p.y+80,P.p.z+30);sun.target.position.copy(P.p);
 for(const it of items){if(it.vy!==undefined){const p=it.g.position;p.x+=it.vx*dt;p.z+=it.vz*dt;it.vy-=20*dt;p.y+=it.vy*dt;const gg=gY({x:p.x,z:p.z,y:p.y+.5});if(p.y<=gg){p.y=gg;it.vy=undefined}}
