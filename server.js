@@ -255,6 +255,40 @@ async function handleApi(req, res, url) {
         adminSessions.delete(token);
         return json(res, 200, { ok: true });
       }
+      if (method === 'GET' && route === '/api/admin/live') {
+        const liveRooms = [];
+        for (const [roomName, room] of rooms) {
+          const players = [...room.entries()].map(([peer, client]) => {
+            const pres = client.pres || {};
+            const inMatch = (pres.mode === 'ffa' || pres.mode === 'standard') &&
+              Number.isFinite(pres.x) && Number.isFinite(pres.y) && Number.isFinite(pres.z);
+            return {
+              peer,
+              playerId: client.playerId || '',
+              name: String(pres.nm || 'Player').slice(0, 24),
+              host: !!pres.hs,
+              x: Number.isFinite(pres.x) ? pres.x : null,
+              y: Number.isFinite(pres.y) ? pres.y : null,
+              z: Number.isFinite(pres.z) ? pres.z : null,
+              hp: Number.isFinite(pres.hp) ? Math.max(0, Math.min(100, pres.hp)) : null,
+              shield: Number.isFinite(pres.shield) ? Math.max(0, Math.min(100, pres.shield)) : null,
+              alive: pres.al === 1 || pres.al === 2,
+              down: pres.al === 2,
+              mode: pres.mode === 'ffa' ? 'ffa' : (pres.mode === 'standard' ? 'standard' : ''),
+              inMatch
+            };
+          });
+          const stage = players.some(player => player.inMatch) ? 'match' : 'lobby';
+          liveRooms.push({
+            code: roomName.replace(/^party-/, '').toUpperCase(),
+            stage,
+            mode: players.some(player => player.mode === 'ffa') ? 'ffa' : 'standard',
+            players
+          });
+        }
+        liveRooms.sort((a, b) => (a.stage === b.stage ? a.code.localeCompare(b.code) : (a.stage === 'match' ? -1 : 1)));
+        return json(res, 200, { rooms: liveRooms, updatedAt: Date.now() });
+      }
       if (method === 'GET' && route === '/api/admin/users') {
         const term = String(url.searchParams.get('q') || '').trim().slice(0, 64).replace(/[%,()_*]/g, '');
         const offset = Math.max(0, Math.min(1000000, parseInt(url.searchParams.get('offset') || '0', 10) || 0));
@@ -263,6 +297,12 @@ async function handleApi(req, res, url) {
         const rows = await dbRequest('sr_players', { query: q(params) });
         const bans = await getBanRecords(rows.map(player => player.id));
         const banById = Object.fromEntries(bans.map(ban => [ban.player_id, ban]));
+        const liveByPlayer = new Map();
+        for (const [roomName, room] of rooms) {
+          const members = [...room.values()];
+          const stage = members.some(client => client.pres && (client.pres.mode === 'ffa' || client.pres.mode === 'standard') && Number.isFinite(client.pres.x) && Number.isFinite(client.pres.y) && Number.isFinite(client.pres.z)) ? 'match' : 'lobby';
+          for (const client of members) if (client.playerId) liveByPlayer.set(client.playerId, { stage, roomCode: roomName.replace(/^party-/, '').toUpperCase() });
+        }
         const users = rows.map(player => {
           const ban = banById[player.id];
           return {
@@ -270,6 +310,8 @@ async function handleApi(req, res, url) {
             name: player.name,
             createdAt: player.created_at,
             online: isOnline(player.id),
+            liveStatus: liveByPlayer.get(player.id)?.stage || '',
+            roomCode: liveByPlayer.get(player.id)?.roomCode || '',
             banned: !!ban,
             banReason: ban ? ban.reason : ''
           };
@@ -700,7 +742,7 @@ wss.on('connection', async (ws, req) => {
       if (!current) { current = new Map(); current.hostId = id; rooms.set(data.name, current); }
       if (current.size >= 8) return;
       room = data.name;
-      current.set(id, { ws, pres: { hs: current.hostId === id ? 1 : 0 }, lastBotHit: 0, playerHitTimes: [] });
+      current.set(id, { ws, playerId: ws.playerId, pres: { hs: current.hostId === id ? 1 : 0 }, lastBotHit: 0, playerHitTimes: [] });
       broadcast(room);
     } else if (data.t === 'pres' && room && data.patch && typeof data.patch === 'object' && !Array.isArray(data.patch)) {
       const current = rooms.get(room);
