@@ -87,10 +87,10 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #dmNotificationToast span{display:block;margin-top:3px;font-size:12px;line-height:1.4;color:#f7f1df;overflow-wrap:anywhere}
 #dmNotificationToast button{border:1px solid #f7ce68;border-radius:8px;padding:9px 12px;background:#bd8124;color:#fff;font-weight:900;white-space:nowrap}
 #dmNotificationToast button.dm-notice-close{padding:7px 10px;background:#283849;border-color:#66798b}
-#dmNotificationBell{position:fixed;display:none;z-index:20040;right:20px;bottom:20px;width:58px;height:58px;padding:0;border:2px solid #f1c65c;border-radius:50%;background:linear-gradient(145deg,#263f57,#0d1c2c);box-shadow:0 8px 28px #000b;color:#ffe19a;font-size:27px;line-height:1;place-items:center;cursor:pointer}
+#dmNotificationBell{position:fixed;display:none;z-index:20040;right:clamp(18px,1.5vw,28px);bottom:clamp(82px,8vh,108px);width:clamp(54px,4.5vw,62px);height:clamp(54px,4.5vw,62px);padding:0;border:2px solid #f1c65c;border-radius:50%;background:linear-gradient(145deg,#263f57,#0d1c2c);box-shadow:0 8px 28px #000b;color:#ffe19a;font-size:27px;line-height:1;place-items:center;cursor:pointer}
 #dmNotificationBell .dm-bell-icon{display:grid;place-items:center;width:100%;height:100%;font-size:27px;line-height:1;text-align:center;pointer-events:none;transform:translateY(-1px)}
 #dmNotificationBell .dm-bell-count{position:absolute;right:-5px;top:-5px;min-width:21px;height:21px;padding:0 5px;display:grid;place-items:center;border:2px solid #101d2b;border-radius:20px;background:#e64d55;color:#fff;font-size:11px;font-weight:900;line-height:1;box-sizing:border-box}
-#dmInboxPanel{display:none;position:fixed;z-index:20045;right:20px;bottom:88px;width:min(370px,calc(100vw - 28px));max-height:min(58vh,520px);overflow:hidden;border:1px solid #466784;border-radius:14px;background:#0b1929;box-shadow:0 16px 50px #000d;color:#eaf5ff;box-sizing:border-box}
+#dmInboxPanel{display:none;position:fixed;z-index:20045;right:clamp(18px,1.5vw,28px);bottom:calc(clamp(82px,8vh,108px) + 68px);width:min(370px,calc(100vw - 28px));max-height:min(58vh,520px);overflow:hidden;border:1px solid #466784;border-radius:14px;background:#0b1929;box-shadow:0 16px 50px #000d;color:#eaf5ff;box-sizing:border-box}
 #dmInboxPanel .dm-inbox-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #ffffff20;background:#132a40}
 #dmInboxPanel .dm-inbox-head strong{font-size:14px}
 #dmInboxPanel .dm-inbox-head button{padding:4px 9px;border:1px solid #536d82;border-radius:7px;background:#263e53;color:#fff}
@@ -101,7 +101,7 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #dmInboxList .dm-inbox-item span{display:block;margin-top:4px;font-size:12px;color:#bed0df;overflow-wrap:anywhere}
 #dmInboxList .dm-inbox-item small{display:block;margin-top:5px;color:#91a9bd;font-size:10px}
 #dmInboxList .dm-inbox-empty{padding:22px 12px;text-align:center;color:#9eb3c6;font-size:12px}
-@media(max-width:560px){#dmNotificationBell{right:14px;bottom:14px;width:54px;height:54px}#dmInboxPanel{right:14px;bottom:78px}}
+@media(max-width:560px){#dmNotificationBell{right:12px;bottom:76px;width:54px;height:54px}#dmInboxPanel{right:12px;bottom:138px;width:calc(100vw - 24px)}}
 #adminOverlay .admin-dm-panel{margin:14px 0;padding:15px;border:1px solid #a17836;border-radius:11px;background:linear-gradient(120deg,#31250f,#102338 82%)}
 #adminOverlay .admin-dm-panel h3{margin:4px 0 10px;color:#ffe2a1;font-size:16px}
 #adminOverlay .admin-dm-row{display:flex;flex-wrap:wrap;gap:8px}
@@ -1579,7 +1579,7 @@ let srng=null,nT=0,shotId=0,lastShot=null;const SR=(a,b)=>a+(srng?srng():Math.ra
 function ffaSpawnPoint(peerId,peers){const ids=peers.map(p=>p.peer).filter(Boolean).sort(),index=Math.max(0,ids.indexOf(peerId)),count=Math.max(2,ids.length),angle=-Math.PI/2+index*Math.PI*2/count,radius=154,x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;return {x,z,y:H(x,z)+130}}
 async function joinParty(code,host){if(ACCOUNT.banned)return;$('lmsg').textContent='接続中...';try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)showBannedScreen(e.message);else $('lmsg').textContent='アカウント確認に失敗しました。';return}code=(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(code.length<4){$('lmsg').textContent='コードは4文字です';return}$('lmsg').textContent='接続中...';
 try{await ensureAccount();const R0=await claude.use('room');if(!R0)throw new Error('オンライン機能を使えません');NET.r=await R0.join('party-'+code)}catch(e){$('lmsg').textContent=e.message||'オンライン機能を使えません（アカウントまたはサーバー接続を確認してください）';return}
-NET.code=code;NET.host=!!host;NET.peerId=NET.r.peerId||'';NET.r.presence({nm:NET.name,hs:host?1:0,go:null});NET.r.onPeers(()=>lobbyUpd());NET.r.onMessage((payload,from)=>receiveGameMessage(payload,from));lobbyUpd();$('lbtn').style.display='none';return true}
+NET.code=code;NET.host=!!host;NET.peerId=NET.r.peerId||'';NET.r.presence({nm:NET.name,hs:host?1:0,go:null,stage:'lobby'});NET.r.onPeers(()=>lobbyUpd());NET.r.onMessage((payload,from)=>receiveGameMessage(payload,from));lobbyUpd();$('lbtn').style.display='none';return true}
 function mkParty(){joinParty(Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join(''),true)}
 function lobbyUpd(){
 if(state!=='menu'||!NET.r)return;
@@ -1626,7 +1626,7 @@ NET.r.presence({go:{n:1,seed:NET.seed,mode:'ffa'}});
 start(1,'ffa');
 }
 function rmRemote(b){if(b.dead)return;b.dead=1;scene.remove(b.g);b.ms.forEach(m=>{const i=bmesh.indexOf(m);if(i>=0)bmesh.splice(i,1)})}
-function netTick(dt){if(!NET.on)return;nT-=dt;if(nT<=0){nT=.1;NET.r.presence({x:+P.p.x.toFixed(2),y:+P.p.y.toFixed(2),z:+P.p.z.toFixed(2),yw:+P.yaw.toFixed(2),hp:Math.ceil(P.hp),shield:Math.ceil(P.sh),al:P.alive?(P.down?2:1):0,dn:P.down?Math.ceil(P.downTimer):0,rvTo:P.reviveTarget||null,rv:+(P.reviveT||0).toFixed(2),sh:lastShot,nm:NET.name,mode:NET.mode,ready:NET.mode==='ffa'?1:0})}
+function netTick(dt){if(!NET.on)return;nT-=dt;if(nT<=0){nT=.1;NET.r.presence({stage:'match',mode:NET.mode,x:+P.p.x.toFixed(2),y:+P.p.y.toFixed(2),z:+P.p.z.toFixed(2),yw:+P.yaw.toFixed(2),hp:Math.ceil(P.hp),shield:Math.ceil(P.sh),al:P.alive?(P.down?2:1):0,dn:P.down?Math.ceil(P.downTimer):0,rvTo:P.reviveTarget||null,rv:+(P.reviveT||0).toFixed(2),sh:lastShot,nm:NET.name,mode:NET.mode,ready:NET.mode==='ffa'?1:0})}
 const ps=NET.r.peers(),ids=new Set(ps.map(p=>p.peer));const serverHost=ps.find(p=>p.presence&&p.presence.hs);if(serverHost){const amHost=!!serverHost.isMe;if(amHost!==NET.host){NET.host=amHost;if(NET.host)bots.filter(b=>b.team!==0&&!b.dead).forEach(b=>{b.remote=0})}}P.reviveReceived=0;for(const peer of ps){if(!peer.isMe&&peer.presence&&peer.presence.rvTo===NET.peerId)P.reviveReceived=Math.max(P.reviveReceived,Math.min(5,+peer.presence.rv||0))}if(P.down&&P.reviveReceived>=5)finishRevive();if(P.down&&!ps.some(peer=>!peer.isMe&&peer.presence&&peer.presence.al===1))die(true);for(const id in NET.rm){const b=NET.rm[id];if(!ids.has(id)&&!b.dead){rmRemote(b);msg('フレンドが退出しました')}}
 for(const p of ps){if(p.isMe)continue;const b=NET.rm[p.peer],s=p.presence;if(!b||b.dead||s.x===undefined)continue;if(s.al===0){rmRemote(b);msg('フレンドが脱落した！');continue}
 const k=Math.min(1,dt*10);b.p.x+=(s.x-b.p.x)*k;b.p.y+=(s.y-b.p.y)*k;b.p.z+=(s.z-b.p.z)*k;b.g.rotation.y=s.yw;b.g.rotation.z=s.al===2?Math.PI/2:0;b.down=s.al===2;if(NET.mode==='ffa'&&NET.host&&b.playerAvatar){const ph=Number(s.hp),psh=Number(s.shield);if(Number.isFinite(ph)&&ph!==b._presenceHp){b.hp=ph;b._presenceHp=ph}if(Number.isFinite(psh)&&psh!==b._presenceShield){b.sh=psh;b._presenceShield=psh}}else{b.hp=Number.isFinite(s.hp)?s.hp:100;b.sh=Number.isFinite(s.shield)?s.shield:0}
@@ -2046,6 +2046,7 @@ try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)
 if(ACCOUNT.banned)return;
 try{await loadPlayerProgress()}catch(error){console.warn('成長データを読み込めません。Supabaseの成長システム用SQLを確認してください。',error)}
 NET.mode=requestedMode==='ffa'?'ffa':'standard';
+if(NET.r)NET.r.presence({stage:'match',mode:NET.mode,ready:0});
 progressionSubmitted=false;activeMatchId=newProgressMatchId();ffaPlacement=0;kills=0;T0=0;
 AC.resume();P.wood=300;buildMode=false;buildCounter=0;buildPieces.clear();buildPending=false;buildPendingId='';buildHudDirty=true;
 teamSize=NET.mode==='ffa'?1:n;NET.botMap={};NET.botSyncT=0;NET.matchEnded=false;NET.ffaEndPendingAt=0;NET.ffaPlacements={};botIdCounter=0;
@@ -2071,7 +2072,7 @@ if(NET.mode==='ffa'){
   [0,4,5].forEach(index=>{if(b.ms[index])b.ms[index].material=mat(0xc34b5b)});
   NET.rm[peer.peer]=b;
  }
- NET.r.presence({mode:'ffa',ready:1,go:null,x:+P.p.x.toFixed(2),y:+P.p.y.toFixed(2),z:+P.p.z.toFixed(2),yw:+P.yaw.toFixed(2),hp:P.hp,shield:P.sh,al:1,nm:NET.name});
+ NET.r.presence({stage:'match',mode:'ffa',ready:1,go:null,x:+P.p.x.toFixed(2),y:+P.p.y.toFixed(2),z:+P.p.z.toFixed(2),yw:+P.yaw.toFixed(2),hp:P.hp,shield:P.sh,al:1,nm:NET.name});
 }else{
  total=48;
  const allies=n-1,en=total-1-allies;
@@ -2098,7 +2099,7 @@ if(NET.mode==='ffa'){
    mkBot(x,z,1+Math.floor(i/n),0,true);
   }
  }
- if(NET.r)NET.r.presence({mode:'standard',ready:0});
+ if(NET.r)NET.r.presence({stage:'match',mode:'standard',ready:0,x:+P.p.x.toFixed(2),y:+P.p.y.toFixed(2),z:+P.p.z.toFixed(2)});
 }
 state='play';checkEnd();ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();
 msg(NET.mode==='ffa'?'フレンド全員対戦！ 最後の1人を目指せ！':'降下中！ WASDで着地点を調整');
@@ -2197,7 +2198,7 @@ function toggleGameAssistant(force){
 const panel=$('assistantPanel'),toggle=$('assistantToggle');if(!panel||!toggle)return;
 const open=typeof force==='boolean'?force:!panel.classList.contains('open');
 panel.classList.toggle('open',open);toggle.setAttribute('aria-expanded',String(open));
-if(open){if(document.pointerLockElement===ren.domElement)document.exitPointerLock();$('assistantInput').focus()}
+if(open){const dmPanel=$('dmInboxPanel');if(dmPanel)dmPanel.style.display='none';if(document.pointerLockElement===ren.domElement)document.exitPointerLock();$('assistantInput').focus()}
 }
 function submitGameAssistant(){
 const input=$('assistantInput');if(!input)return;
@@ -2602,6 +2603,7 @@ function toggleDmInbox(force){
  const panel=document.getElementById('dmInboxPanel');
  if(!panel)return;
  const open=typeof force==='boolean'?force:panel.style.display!=='block';
+ if(open&&typeof toggleGameAssistant==='function')toggleGameAssistant(false);
  panel.style.display=open?'block':'none';
  renderDmInbox();
 }
