@@ -80,6 +80,21 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #friendChatModal .chat-compose input{flex:1;min-width:0;font-size:16px;padding:11px;border-radius:8px;border:1px solid #49627e;background:#07111d;color:#fff}
 #friendChatModal .chat-compose button{font-size:14px;padding:9px 16px;margin:0}
 #friendChatStatus{min-height:18px;font-size:12px;color:#9bb2ca}
+#dmNotificationToast{display:none;position:fixed;z-index:20050;top:16px;left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));box-sizing:border-box;align-items:center;gap:12px;padding:13px 14px;border:2px solid #ffd05a;border-radius:13px;background:linear-gradient(115deg,#442a08f5,#17283af7 72%);box-shadow:0 12px 48px #000c;color:#fff4d3;text-align:left}
+#dmNotificationToast .dm-notice-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:10px;background:#ffcf5a;color:#30200a;font-size:23px;font-weight:900}
+#dmNotificationToast .dm-notice-body{flex:1;min-width:0}
+#dmNotificationToast strong{display:block;font-size:15px;color:#ffe08a}
+#dmNotificationToast span{display:block;margin-top:3px;font-size:12px;line-height:1.4;color:#f7f1df;overflow-wrap:anywhere}
+#dmNotificationToast button{border:1px solid #f7ce68;border-radius:8px;padding:9px 12px;background:#bd8124;color:#fff;font-weight:900;white-space:nowrap}
+#dmNotificationToast button.dm-notice-close{padding:7px 10px;background:#283849;border-color:#66798b}
+#adminOverlay .admin-dm-panel{margin:14px 0;padding:15px;border:1px solid #a17836;border-radius:11px;background:linear-gradient(120deg,#31250f,#102338 82%)}
+#adminOverlay .admin-dm-panel h3{margin:4px 0 10px;color:#ffe2a1;font-size:16px}
+#adminOverlay .admin-dm-row{display:flex;flex-wrap:wrap;gap:8px}
+#adminOverlay #adminDmTarget{width:220px;flex:1;min-width:180px}
+#adminOverlay #adminDmMessage{display:block;width:100%;min-height:76px;margin-top:8px;padding:10px;border:1px solid #49627e;border-radius:8px;background:#07111d;color:#fff;font:inherit;resize:vertical;box-sizing:border-box}
+#adminOverlay .admin-dm-send{margin-top:8px;border:1px solid #e2b85b;background:linear-gradient(110deg,#98611b,#bd832d);color:#fff}
+#adminOverlay #adminDmStatus{display:inline-block;margin-left:10px;color:#e8d5a8;font-size:12px}
+#adminOverlay .admin-dm-shortcut{margin-left:5px;border:1px solid #a17836;background:#473317;color:#ffe4ad}
 #adminOverlay table{min-width:740px}
 #adminOverlay .admin-ban{background:#a83245}
 #adminOverlay .admin-unban{background:#287c60}
@@ -648,6 +663,11 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
     <div id="friendChatMessages"></div>
     <div class="chat-compose"><input id="friendChatInput" type="text" maxlength="500" placeholder="メッセージを入力..." autocomplete="off"><button onclick="sendFriendChat()">送信</button></div>
   </div>
+</div><div id="dmNotificationToast" role="alert" aria-live="assertive">
+  <div class="dm-notice-icon">✉</div>
+  <div class="dm-notice-body"><strong id="dmNotificationTitle">新着DM</strong><span id="dmNotificationText"></span></div>
+  <button onclick="openDmNotification()">開く</button>
+  <button class="dm-notice-close" onclick="dismissDmNotification()" aria-label="通知を閉じる">×</button>
 </div><div id="adminOverlay" class="pn admin-screen" role="dialog" aria-modal="true" aria-label="管理者パネル">
   <div class="admin-shell">
     <header class="admin-head">
@@ -685,6 +705,14 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
         <button onclick="adminSearchUsers()">検索 <span>→</span></button>
         <button class="admin-secondary-button" onclick="adminLoadUsers(0)">一覧を更新</button>
       </div>
+      <section class="admin-dm-panel">
+        <div class="admin-kicker">DIRECT MESSAGE / PLAYER SUPPORT</div>
+        <h3>管理者からプレイヤーへDM</h3>
+        <div class="admin-dm-row"><input id="adminDmTarget" maxlength="9" placeholder="送り先のプレイヤーID（SR-XXXXXX）"></div>
+        <textarea id="adminDmMessage" maxlength="500" placeholder="メッセージを入力（500文字以内）"></textarea>
+        <button class="admin-dm-send" onclick="adminSendDm()">DMを送信</button>
+        <span id="adminDmStatus" aria-live="polite">プレイヤー一覧の「DM」ボタンから送り先を選べます。</span>
+      </section>
       <div id="adminSummary" class="admin-stat">ユーザー情報を読み込み中...</div>
       <div class="admin-table-wrap">
         <table>
@@ -2365,7 +2393,7 @@ function adminRenderSpectator(){
  }
 }
 function clamp(value,min,max){return Math.max(min,Math.min(max,value))}
-async function adminLoadUsers(offset){if(!adminSessionToken)return;adminOffset=Math.max(0,Number(offset)||0);const body=document.getElementById('adminUsers'),summary=document.getElementById('adminSummary');body.innerHTML='<tr><td colspan="4">読み込み中...</td></tr>';try{const term=document.getElementById('adminSearch').value.trim(),query=new URLSearchParams({offset:String(adminOffset)});if(term)query.set('q',term);const response=await fetch('/api/admin/users?'+query.toString(),{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'}),data=await response.json().catch(()=>({}));if(response.status===401){adminSessionToken='';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLogin').style.display='block';document.getElementById('adminLoginError').textContent='認証の有効期限が切れました。もう一度ログインしてください。';return}if(!response.ok)throw new Error(data.error||'ユーザー一覧を取得できませんでした。');const users=Array.isArray(data.users)?data.users:[];adminHasMore=!!data.hasMore;summary.textContent=(term?'検索結果':'登録ユーザー一覧')+' · このページ '+users.length+' 人'+(adminHasMore?' · 次のページがあります':'');body.innerHTML=users.length?users.map(user=>{const created=user.createdAt?new Date(user.createdAt).toLocaleString('ja-JP'):'不明';const liveLabel=user.liveStatus==='match'?'マッチ中':(user.online?'ロビー内':'オフライン');const liveClass=user.online?'admin-online':'admin-offline';const state='<span class="'+liveClass+'">'+liveLabel+'</span>'+'<br><button onclick="adminOpenPlayerPage(&quot;'+esc(user.id)+'&quot;)">'+(user.liveStatus==='match'?'観戦する':'ページを見る')+'</button>'+(user.banned?'<br><span style="color:#ff8c8c;font-weight:700">BAN中</span>':'');const isSelf=user.id===ACCOUNT.id;const action=isSelf?'<span style="color:#7fc8ff;font-weight:700">あなた（操作不可）</span>':(user.banned?'<button class="admin-unban" onclick="adminUnbanUser(&quot;'+esc(user.id)+'&quot;)">BAN解除</button>':'<button class="admin-ban" onclick="adminBanUser(&quot;'+esc(user.id)+'&quot;)">BAN</button>')+(isSelf?'':'<button class="admin-delete" onclick="adminDeleteUser(&quot;'+esc(user.id)+'&quot;)">削除</button>');return '<tr><td><b>'+esc(user.name||'Player')+'</b></td><td>'+esc(user.id||'')+'</td><td>'+esc(created)+'</td><td>'+state+'</td><td>'+action+(user.banned&&user.banReason?'<br><small>'+esc(user.banReason)+'</small>':'')+'</td></tr>'}).join(''):'<tr><td colspan="5">該当するユーザーはいません。</td></tr>';document.getElementById('adminPrev').disabled=adminOffset<=0;document.getElementById('adminNext').disabled=!adminHasMore;document.getElementById('adminPageLabel').textContent=(Math.floor(adminOffset/100)+1)+'ページ目'}catch(error){summary.textContent='エラー：'+(error.message||'取得に失敗しました');body.innerHTML='<tr><td colspan="5">ユーザー一覧を表示できません。</td></tr>'}}
+async function adminLoadUsers(offset){if(!adminSessionToken)return;adminOffset=Math.max(0,Number(offset)||0);const body=document.getElementById('adminUsers'),summary=document.getElementById('adminSummary');body.innerHTML='<tr><td colspan="4">読み込み中...</td></tr>';try{const term=document.getElementById('adminSearch').value.trim(),query=new URLSearchParams({offset:String(adminOffset)});if(term)query.set('q',term);const response=await fetch('/api/admin/users?'+query.toString(),{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'}),data=await response.json().catch(()=>({}));if(response.status===401){adminSessionToken='';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLogin').style.display='block';document.getElementById('adminLoginError').textContent='認証の有効期限が切れました。もう一度ログインしてください。';return}if(!response.ok)throw new Error(data.error||'ユーザー一覧を取得できませんでした。');const users=Array.isArray(data.users)?data.users:[];adminHasMore=!!data.hasMore;summary.textContent=(term?'検索結果':'登録ユーザー一覧')+' · このページ '+users.length+' 人'+(adminHasMore?' · 次のページがあります':'');body.innerHTML=users.length?users.map(user=>{const created=user.createdAt?new Date(user.createdAt).toLocaleString('ja-JP'):'不明';const liveLabel=user.liveStatus==='match'?'マッチ中':(user.online?'ロビー内':'オフライン');const liveClass=user.online?'admin-online':'admin-offline';const state='<span class="'+liveClass+'">'+liveLabel+'</span>'+'<br><button onclick="adminOpenPlayerPage(&quot;'+esc(user.id)+'&quot;)">'+(user.liveStatus==='match'?'観戦する':'ページを見る')+'</button>'+(user.banned?'<br><span style="color:#ff8c8c;font-weight:700">BAN中</span>':'');const isSelf=user.id===ACCOUNT.id;const action=(isSelf?'<span style="color:#7fc8ff;font-weight:700">あなた（操作不可）</span>':(user.banned?'<button class="admin-unban" onclick="adminUnbanUser(&quot;'+esc(user.id)+'&quot;)">BAN解除</button>':'<button class="admin-ban" onclick="adminBanUser(&quot;'+esc(user.id)+'&quot;)">BAN</button>')+'<button class="admin-delete" onclick="adminDeleteUser(&quot;'+esc(user.id)+'&quot;)">削除</button>')+'<button class="admin-dm-shortcut" onclick="adminSelectDmTarget(&quot;'+esc(user.id)+'&quot;,&quot;'+esc(user.name||'Player')+'&quot;)">DM</button>';return '<tr><td><b>'+esc(user.name||'Player')+'</b></td><td>'+esc(user.id||'')+'</td><td>'+esc(created)+'</td><td>'+state+'</td><td>'+action+(user.banned&&user.banReason?'<br><small>'+esc(user.banReason)+'</small>':'')+'</td></tr>'}).join(''):'<tr><td colspan="5">該当するユーザーはいません。</td></tr>';document.getElementById('adminPrev').disabled=adminOffset<=0;document.getElementById('adminNext').disabled=!adminHasMore;document.getElementById('adminPageLabel').textContent=(Math.floor(adminOffset/100)+1)+'ページ目'}catch(error){summary.textContent='エラー：'+(error.message||'取得に失敗しました');body.innerHTML='<tr><td colspan="5">ユーザー一覧を表示できません。</td></tr>'}}
 function adminSearchUsers(){adminLoadUsers(0)}
 document.getElementById('adminSearch').addEventListener('keydown',event=>{if(event.key==='Enter')adminSearchUsers()});
 
@@ -2374,6 +2402,27 @@ async function adminAction(path,playerId,reason){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'管理者操作に失敗しました。');
   return data;
+}
+function adminSelectDmTarget(playerId,playerName){
+ const target=document.getElementById('adminDmTarget'),message=document.getElementById('adminDmMessage');
+ target.value=String(playerId||'').toUpperCase();
+ document.getElementById('adminDmStatus').textContent=(playerName||'選択したプレイヤー')+' にDMを送信します。';
+ message.focus();
+}
+async function adminSendDm(){
+ const target=document.getElementById('adminDmTarget').value.trim().toUpperCase();
+ const message=document.getElementById('adminDmMessage').value.trim();
+ const status=document.getElementById('adminDmStatus');
+ if(!/^SR-[A-F0-9]{6}$/.test(target)){status.textContent='送り先のプレイヤーIDを確認してください。';return}
+ if(!message||message.length>500){status.textContent='メッセージを1〜500文字で入力してください。';return}
+ status.textContent='送信中...';
+ try{
+  const response=await fetch('/api/admin/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminSessionToken},body:JSON.stringify({targetId:target,message}),cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'DMを送信できませんでした。');
+  document.getElementById('adminDmMessage').value='';
+  status.textContent=(data.target&&data.target.name?data.target.name:target)+' にDMを送信しました。';
+ }catch(error){status.textContent='送信エラー：'+(error.message||'通信に失敗しました。')}
 }
 async function adminBanUser(playerId){
   if(playerId===ACCOUNT.id){document.getElementById('adminSummary').textContent='自分自身のアカウントはBANできません。';return}
@@ -2429,10 +2478,10 @@ async function loadFriendChat(silent,version=chatViewVersion){
     if(activeChatFriendId!==friendId||chatViewVersion!==version)return;
     activeChatFriendName=data.peer&&data.peer.name?data.peer.name:friendId;
     document.getElementById('friendChatTitle').textContent=activeChatFriendName;
-    document.getElementById('friendChatStatus').textContent='フレンドとの個別チャット · メッセージは保存されます';
+    document.getElementById('friendChatStatus').textContent=data.messages.some(message=>message.fromAdmin)?'管理者からのDM · この画面から返信できます':'フレンドとの個別チャット · メッセージは保存されます';
     box.innerHTML=data.messages.length?data.messages.map(message=>{
       const time=message.createdAt?new Date(message.createdAt).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):'';
-      return '<div class="chat-line '+(message.mine?'mine':'')+'"><div class="chat-meta">'+(message.mine?'あなた':esc(activeChatFriendName))+' · '+esc(time)+'</div><div class="chat-bubble">'+esc(message.message).replace(/\n/g,'<br>')+'</div></div>';
+      return '<div class="chat-line '+(message.mine?'mine':'')+'"><div class="chat-meta">'+(message.mine?'あなた':(message.fromAdmin?'管理者':esc(activeChatFriendName)))+' · '+esc(time)+'</div><div class="chat-bubble">'+esc(message.message).replace(/\n/g,'<br>')+'</div></div>';
     }).join(''):'<div class="chat-sub" style="text-align:center;margin:auto">まだメッセージはありません。最初のメッセージを送ってみよう！</div>';
     if(wasAtBottom||!silent)box.scrollTop=box.scrollHeight;
   }catch(error){
