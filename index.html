@@ -87,8 +87,9 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #dmNotificationToast span{display:block;margin-top:3px;font-size:12px;line-height:1.4;color:#f7f1df;overflow-wrap:anywhere}
 #dmNotificationToast button{border:1px solid #f7ce68;border-radius:8px;padding:9px 12px;background:#bd8124;color:#fff;font-weight:900;white-space:nowrap}
 #dmNotificationToast button.dm-notice-close{padding:7px 10px;background:#283849;border-color:#66798b}
-#dmNotificationBell{display:none;position:fixed;z-index:20040;right:20px;bottom:20px;width:58px;height:58px;border:2px solid #f1c65c;border-radius:50%;background:linear-gradient(145deg,#263f57,#0d1c2c);box-shadow:0 8px 28px #000b;color:#ffe19a;font-size:27px;cursor:pointer}
-#dmNotificationBell .dm-bell-count{position:absolute;right:-5px;top:-5px;min-width:21px;height:21px;padding:0 5px;display:grid;place-items:center;border:2px solid #101d2b;border-radius:20px;background:#e64d55;color:#fff;font-size:11px;font-weight:900;box-sizing:border-box}
+#dmNotificationBell{position:fixed;display:none;z-index:20040;right:20px;bottom:20px;width:58px;height:58px;padding:0;border:2px solid #f1c65c;border-radius:50%;background:linear-gradient(145deg,#263f57,#0d1c2c);box-shadow:0 8px 28px #000b;color:#ffe19a;font-size:27px;line-height:1;place-items:center;cursor:pointer}
+#dmNotificationBell .dm-bell-icon{display:grid;place-items:center;width:100%;height:100%;font-size:27px;line-height:1;text-align:center;pointer-events:none;transform:translateY(-1px)}
+#dmNotificationBell .dm-bell-count{position:absolute;right:-5px;top:-5px;min-width:21px;height:21px;padding:0 5px;display:grid;place-items:center;border:2px solid #101d2b;border-radius:20px;background:#e64d55;color:#fff;font-size:11px;font-weight:900;line-height:1;box-sizing:border-box}
 #dmInboxPanel{display:none;position:fixed;z-index:20045;right:20px;bottom:88px;width:min(370px,calc(100vw - 28px));max-height:min(58vh,520px);overflow:hidden;border:1px solid #466784;border-radius:14px;background:#0b1929;box-shadow:0 16px 50px #000d;color:#eaf5ff;box-sizing:border-box}
 #dmInboxPanel .dm-inbox-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #ffffff20;background:#132a40}
 #dmInboxPanel .dm-inbox-head strong{font-size:14px}
@@ -683,7 +684,7 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
   <button onclick="openDmNotification()">開く</button>
   <button class="dm-notice-close" onclick="dismissDmNotification()" aria-label="通知を閉じる">×</button>
 </div>
-<button id="dmNotificationBell" type="button" onclick="toggleDmInbox()" aria-label="DM通知一覧を開く">✉<span id="dmNotificationCount" class="dm-bell-count">0</span></button>
+<button id="dmNotificationBell" type="button" onclick="toggleDmInbox()" aria-label="DM通知一覧を開く"><span class="dm-bell-icon" aria-hidden="true">✉</span><span id="dmNotificationCount" class="dm-bell-count">0</span></button>
 <div id="dmInboxPanel" role="dialog" aria-label="DM通知一覧">
   <div class="dm-inbox-head"><strong>受信DM・通知一覧</strong><button onclick="toggleDmInbox(false)">閉じる</button></div>
   <div id="dmInboxList"><div class="dm-inbox-empty">未確認のDMはありません。</div></div>
@@ -2525,14 +2526,26 @@ async function sendFriendChat(){
 document.getElementById('friendChatInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();sendFriendChat()}});
 setInterval(()=>{if(activeChatFriendId&&document.getElementById('friendChatModal').style.display==='flex')loadFriendChat(true)},3500);
 
-let dmNotificationCursor='',dmNotificationTimer=0,dmToastTimer=0,dmNoticeQueue=[],dmNotificationBusy=false,dmToastNote=null;
+let dmNotificationCursor='',dmNotificationTimer=0,dmToastTimer=0,dmNoticeQueue=[],dmNotificationBusy=false,dmToastNote=null,dmReadAtBySender={};
 function dmCursorStorageKey(){return 'stormRoyaleDmCursor:'+ACCOUNT.id}
 function dmQueueStorageKey(){return 'stormRoyaleDmQueue:'+ACCOUNT.id}
+function dmReadStorageKey(){return 'stormRoyaleDmRead:'+ACCOUNT.id}
 function saveDmNoticeQueue(){try{localStorage.setItem(dmQueueStorageKey(),JSON.stringify(dmNoticeQueue.slice(-30)))}catch(error){}}
+function saveDmReadState(){try{localStorage.setItem(dmReadStorageKey(),JSON.stringify(dmReadAtBySender))}catch(error){}}
+function isDmNotificationRead(note){
+ const readAt=Date.parse(dmReadAtBySender[note&&note.fromId]||'');
+ const createdAt=Date.parse(note&&note.createdAt||'');
+ return Number.isFinite(readAt)&&Number.isFinite(createdAt)&&createdAt<=readAt;
+}
 function loadDmNoticeQueue(){
  try{
+  const readState=JSON.parse(localStorage.getItem(dmReadStorageKey())||'{}');
+  dmReadAtBySender=readState&&typeof readState==='object'&&!Array.isArray(readState)?readState:{};
+ }catch(error){dmReadAtBySender={}}
+ try{
   const saved=JSON.parse(localStorage.getItem(dmQueueStorageKey())||'[]');
-  dmNoticeQueue=Array.isArray(saved)?saved.filter(note=>note&&note.fromId&&note.id).slice(-30):[];
+  dmNoticeQueue=Array.isArray(saved)?saved.filter(note=>note&&note.fromId&&note.id&&!isDmNotificationRead(note)).slice(-30):[];
+  saveDmNoticeQueue();
  }catch(error){dmNoticeQueue=[]}
 }
 function renderDmInbox(){
@@ -2578,6 +2591,10 @@ function toggleDmInbox(force){
 function clearDmNotificationsFor(playerId){
  const id=String(playerId||'');
  if(!id)return;
+ // Save a read-through marker so an in-flight poll cannot restore an old notification.
+ const newestQueued=dmNoticeQueue.filter(note=>note.fromId===id).reduce((latest,note)=>Math.max(latest,Date.parse(note.createdAt)||0),0);
+ dmReadAtBySender[id]=new Date(Math.max(Date.now(),newestQueued)).toISOString();
+ saveDmReadState();
  const before=dmNoticeQueue.length;
  dmNoticeQueue=dmNoticeQueue.filter(note=>note.fromId!==id);
  if(before!==dmNoticeQueue.length)saveDmNoticeQueue();
@@ -2598,7 +2615,7 @@ async function pollDmNotifications(){
   const notes=Array.isArray(data.notifications)?data.notifications:[];
   let addedNotes=[];
   for(const note of notes){
-   if(!note||!note.id||dmNoticeQueue.some(existing=>existing.id===note.id))continue;
+   if(!note||!note.id||isDmNotificationRead(note)||dmNoticeQueue.some(existing=>existing.id===note.id))continue;
    if(activeChatFriendId===note.fromId&&document.getElementById('friendChatModal').style.display==='flex')continue;
    dmNoticeQueue.push(note);addedNotes.push(note);
   }
