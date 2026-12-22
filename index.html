@@ -2267,7 +2267,7 @@ let adminSessionToken='',adminOffset=0,adminHasMore=false,adminCommandBuffer='',
 function openAdminPanel(){const overlay=document.getElementById('adminOverlay');if(!overlay)return;overlay.style.display='flex';document.getElementById('adminLogin').style.display='block';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLoginError').textContent='';document.getElementById('adminPassword').value='';setTimeout(()=>document.getElementById('adminPassword').focus(),30)}
 async function closeAdminPanel(){const token=adminSessionToken;adminSessionToken='';if(adminLiveInterval){clearInterval(adminLiveInterval);adminLiveInterval=0}adminCloseSpectator();if(token)fetch('/api/admin/logout',{method:'POST',headers:{'Authorization':'Bearer '+token}}).catch(()=>{});document.getElementById('adminOverlay').style.display='none'}
 async function adminLogin(){const errorBox=document.getElementById('adminLoginError'),password=document.getElementById('adminPassword').value;errorBox.textContent='';if(!password){errorBox.textContent='パスワードを入力してください。';return}try{await ensureAccount();const response=await fetch('/api/admin/login',{method:'POST',headers:accountHeaders(),body:JSON.stringify({password}),cache:'no-store'});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'管理者ログインに失敗しました。');adminSessionToken=data.token;document.getElementById('adminPassword').value='';document.getElementById('adminLogin').style.display='none';document.getElementById('adminDashboard').style.display='block';await adminLoadUsers(0);await adminRefreshLive();if(adminLiveInterval)clearInterval(adminLiveInterval);adminLiveInterval=setInterval(()=>{if(adminSessionToken&&document.getElementById('adminDashboard').style.display!=='none')adminRefreshLive()},1500)}catch(error){errorBox.textContent=error.message||'ログインできませんでした。'}}
-let adminLiveRoomsCache=[],adminLiveInterval=0,adminSpectatorCode='';
+let adminLiveRoomsCache=[],adminLiveInterval=0,adminSpectatorCode='',adminSelectedPlayer=null;
 async function adminRefreshLive(){
  if(!adminSessionToken)return;
  const summary=document.getElementById('adminLiveSummary'),box=document.getElementById('adminLiveRooms');
@@ -2286,22 +2286,61 @@ async function adminRefreshLive(){
  }catch(error){summary.textContent='ライブ情報エラー：'+(error.message||'取得できません');}
 }
 function adminOpenLiveRoom(code){
+ adminSelectedPlayer=null;
  adminSpectatorCode=String(code||'').toUpperCase();
  document.getElementById('adminSpectatorOverlay').style.display='flex';
  adminRenderSpectator();
  adminRefreshLive();
 }
+async function adminOpenPlayerPage(playerId){
+ const id=String(playerId||'').trim();
+ if(!id)return;
+ adminSelectedPlayer={id,name:'プレイヤー',online:true,liveStatus:'lobby',roomCode:''};
+ adminSpectatorCode='';
+ document.getElementById('adminSpectatorOverlay').style.display='flex';
+ document.getElementById('adminSpectatorTitle').textContent='プレイヤーページ';
+ document.getElementById('adminSpectatorSubtitle').textContent='情報を確認中...';
+ document.getElementById('adminSpectatorStage').textContent='オンライン状態を確認しています...';
+ document.getElementById('adminSpectatorMap').style.display='none';
+ document.getElementById('adminSpectatorPlayers').innerHTML='';
+ try{
+  const query=new URLSearchParams({offset:'0',q:id});
+  const response=await fetch('/api/admin/users?'+query.toString(),{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'プレイヤー情報を取得できませんでした。');
+  const user=(Array.isArray(data.users)?data.users:[]).find(item=>item.id===id);
+  if(!user)throw new Error('プレイヤーが見つかりません。');
+  adminSelectedPlayer=user;
+  adminSpectatorCode=user.roomCode||'';
+  adminRenderSpectator();
+  if(user.roomCode)await adminRefreshLive();
+ }catch(error){
+  document.getElementById('adminSpectatorStage').textContent='情報を表示できません：'+(error.message||'取得に失敗しました');
+ }
+}
 function adminCloseSpectator(){
  adminSpectatorCode='';
+ adminSelectedPlayer=null;
  document.getElementById('adminSpectatorOverlay').style.display='none';
 }
 function adminRenderSpectator(){
  const room=adminLiveRoomsCache.find(r=>r.code===adminSpectatorCode);
  const title=document.getElementById('adminSpectatorTitle'),sub=document.getElementById('adminSpectatorSubtitle'),stage=document.getElementById('adminSpectatorStage'),canvas=document.getElementById('adminSpectatorMap'),list=document.getElementById('adminSpectatorPlayers');
- if(!room){title.textContent='ルーム情報';sub.textContent='ルームが終了したか、参加者が退出しました。';stage.textContent='このルームは現在表示できません。';canvas.style.display='none';list.innerHTML='';return}
+ if(!room){
+  if(adminSelectedPlayer){
+   const user=adminSelectedPlayer;
+   title.textContent=user.name||'プレイヤー';
+   sub.textContent='プレイヤーID：'+(user.id||'');
+   stage.textContent=user.online?(user.liveStatus==='match'?'マッチ中 · 観戦情報を読み込み中':'ロビー内 · 現在マッチには参加していません'):'オフライン';
+   canvas.style.display='none';
+   list.innerHTML='<div class="admin-spectator-player"><b>'+esc(user.name||'Player')+'</b><small>'+(user.online?'ロビー内':'オフライン')+'</small><small>'+esc(user.id||'')+'</small></div>';
+   return;
+  }
+  title.textContent='ルーム情報';sub.textContent='ルームが終了したか、参加者が退出しました。';stage.textContent='このルームは現在表示できません。';canvas.style.display='none';list.innerHTML='';return
+ }
  const match=room.stage==='match';
- title.textContent='ルーム '+room.code;
- sub.textContent=room.players.length+'人参加 · '+(match?(room.mode==='ffa'?'全員対戦':'通常マッチ'):'パーティロビー');
+ title.textContent=adminSelectedPlayer?(adminSelectedPlayer.name+' のプレイヤーページ'):'ルーム '+room.code;
+ sub.textContent=(adminSelectedPlayer?'プレイヤーID：'+adminSelectedPlayer.id+' · ':'')+room.players.length+'人参加 · '+(match?(room.mode==='ffa'?'全員対戦':'通常マッチ'):'ゲーム内ロビー');
  stage.textContent=match?'ライブ観戦中 · 俯瞰マップは約1.5秒ごとに更新':'ロビー内 · 参加メンバーを表示しています';
  canvas.style.display=match?'block':'none';
  list.innerHTML=room.players.map(p=>{
@@ -2326,7 +2365,7 @@ function adminRenderSpectator(){
  }
 }
 function clamp(value,min,max){return Math.max(min,Math.min(max,value))}
-async function adminLoadUsers(offset){if(!adminSessionToken)return;adminOffset=Math.max(0,Number(offset)||0);const body=document.getElementById('adminUsers'),summary=document.getElementById('adminSummary');body.innerHTML='<tr><td colspan="4">読み込み中...</td></tr>';try{const term=document.getElementById('adminSearch').value.trim(),query=new URLSearchParams({offset:String(adminOffset)});if(term)query.set('q',term);const response=await fetch('/api/admin/users?'+query.toString(),{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'}),data=await response.json().catch(()=>({}));if(response.status===401){adminSessionToken='';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLogin').style.display='block';document.getElementById('adminLoginError').textContent='認証の有効期限が切れました。もう一度ログインしてください。';return}if(!response.ok)throw new Error(data.error||'ユーザー一覧を取得できませんでした。');const users=Array.isArray(data.users)?data.users:[];adminHasMore=!!data.hasMore;summary.textContent=(term?'検索結果':'登録ユーザー一覧')+' · このページ '+users.length+' 人'+(adminHasMore?' · 次のページがあります':'');body.innerHTML=users.length?users.map(user=>{const created=user.createdAt?new Date(user.createdAt).toLocaleString('ja-JP'):'不明';const liveLabel=user.liveStatus==='match'?'マッチ中':(user.liveStatus==='lobby'?'ロビー内':(user.online?'オンライン':'オフライン'));const liveClass=user.liveStatus?'admin-online':(user.online?'admin-online':'admin-offline');const state='<span class="'+liveClass+'">'+liveLabel+'</span>'+(user.roomCode?'<br><button onclick="adminOpenLiveRoom(&quot;'+esc(user.roomCode)+'&quot;)">'+(user.liveStatus==='match'?'観戦':'ロビーを見る')+'</button>':'')+(user.banned?'<br><span style="color:#ff8c8c;font-weight:700">BAN中</span>':'');const isSelf=user.id===ACCOUNT.id;const action=isSelf?'<span style="color:#7fc8ff;font-weight:700">あなた（操作不可）</span>':(user.banned?'<button class="admin-unban" onclick="adminUnbanUser(&quot;'+esc(user.id)+'&quot;)">BAN解除</button>':'<button class="admin-ban" onclick="adminBanUser(&quot;'+esc(user.id)+'&quot;)">BAN</button>')+(isSelf?'':'<button class="admin-delete" onclick="adminDeleteUser(&quot;'+esc(user.id)+'&quot;)">削除</button>');return '<tr><td><b>'+esc(user.name||'Player')+'</b></td><td>'+esc(user.id||'')+'</td><td>'+esc(created)+'</td><td>'+state+'</td><td>'+action+(user.banned&&user.banReason?'<br><small>'+esc(user.banReason)+'</small>':'')+'</td></tr>'}).join(''):'<tr><td colspan="5">該当するユーザーはいません。</td></tr>';document.getElementById('adminPrev').disabled=adminOffset<=0;document.getElementById('adminNext').disabled=!adminHasMore;document.getElementById('adminPageLabel').textContent=(Math.floor(adminOffset/100)+1)+'ページ目'}catch(error){summary.textContent='エラー：'+(error.message||'取得に失敗しました');body.innerHTML='<tr><td colspan="5">ユーザー一覧を表示できません。</td></tr>'}}
+async function adminLoadUsers(offset){if(!adminSessionToken)return;adminOffset=Math.max(0,Number(offset)||0);const body=document.getElementById('adminUsers'),summary=document.getElementById('adminSummary');body.innerHTML='<tr><td colspan="4">読み込み中...</td></tr>';try{const term=document.getElementById('adminSearch').value.trim(),query=new URLSearchParams({offset:String(adminOffset)});if(term)query.set('q',term);const response=await fetch('/api/admin/users?'+query.toString(),{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'}),data=await response.json().catch(()=>({}));if(response.status===401){adminSessionToken='';document.getElementById('adminDashboard').style.display='none';document.getElementById('adminLogin').style.display='block';document.getElementById('adminLoginError').textContent='認証の有効期限が切れました。もう一度ログインしてください。';return}if(!response.ok)throw new Error(data.error||'ユーザー一覧を取得できませんでした。');const users=Array.isArray(data.users)?data.users:[];adminHasMore=!!data.hasMore;summary.textContent=(term?'検索結果':'登録ユーザー一覧')+' · このページ '+users.length+' 人'+(adminHasMore?' · 次のページがあります':'');body.innerHTML=users.length?users.map(user=>{const created=user.createdAt?new Date(user.createdAt).toLocaleString('ja-JP'):'不明';const liveLabel=user.liveStatus==='match'?'マッチ中':(user.online?'ロビー内':'オフライン');const liveClass=user.online?'admin-online':'admin-offline';const state='<span class="'+liveClass+'">'+liveLabel+'</span>'+(user.online?'<br><button onclick="adminOpenPlayerPage(&quot;'+esc(user.id)+'&quot;)">'+(user.liveStatus==='match'?'観戦する':'ページを見る')+'</button>':'')+(user.banned?'<br><span style="color:#ff8c8c;font-weight:700">BAN中</span>':'');const isSelf=user.id===ACCOUNT.id;const action=isSelf?'<span style="color:#7fc8ff;font-weight:700">あなた（操作不可）</span>':(user.banned?'<button class="admin-unban" onclick="adminUnbanUser(&quot;'+esc(user.id)+'&quot;)">BAN解除</button>':'<button class="admin-ban" onclick="adminBanUser(&quot;'+esc(user.id)+'&quot;)">BAN</button>')+(isSelf?'':'<button class="admin-delete" onclick="adminDeleteUser(&quot;'+esc(user.id)+'&quot;)">削除</button>');return '<tr><td><b>'+esc(user.name||'Player')+'</b></td><td>'+esc(user.id||'')+'</td><td>'+esc(created)+'</td><td>'+state+'</td><td>'+action+(user.banned&&user.banReason?'<br><small>'+esc(user.banReason)+'</small>':'')+'</td></tr>'}).join(''):'<tr><td colspan="5">該当するユーザーはいません。</td></tr>';document.getElementById('adminPrev').disabled=adminOffset<=0;document.getElementById('adminNext').disabled=!adminHasMore;document.getElementById('adminPageLabel').textContent=(Math.floor(adminOffset/100)+1)+'ページ目'}catch(error){summary.textContent='エラー：'+(error.message||'取得に失敗しました');body.innerHTML='<tr><td colspan="5">ユーザー一覧を表示できません。</td></tr>'}}
 function adminSearchUsers(){adminLoadUsers(0)}
 document.getElementById('adminSearch').addEventListener('keydown',event=>{if(event.key==='Enter')adminSearchUsers()});
 
