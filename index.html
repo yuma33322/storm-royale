@@ -2569,7 +2569,7 @@ function renderDmInbox(){
  const bell=document.getElementById('dmNotificationBell'),count=document.getElementById('dmNotificationCount'),list=document.getElementById('dmInboxList');
  if(!bell||!count||!list)return;
  const total=dmNoticeQueue.length;
- bell.style.display='block';count.textContent=total>99?'99+':String(total);count.style.display=total?'grid':'none';
+ bell.style.display='grid';count.textContent=total>99?'99+':String(total);count.style.display=total?'grid':'none';
  list.innerHTML=total?dmNoticeQueue.slice().reverse().map(note=>{
   const time=note.createdAt?new Date(note.createdAt).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   return '<button class="dm-inbox-item '+(note.fromAdmin?'admin':'')+'" onclick="openDmInboxItem(&quot;'+esc(note.id)+'&quot;)"><b>'+(note.fromAdmin?'★ 管理者':esc(note.fromName||'プレイヤー'))+'</b><span>'+esc(String(note.message||'').slice(0,180))+'</span><small>'+esc(time)+' · 開いて返信する</small></button>';
