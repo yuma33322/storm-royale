@@ -1534,6 +1534,7 @@ try{await ensureAccount()}catch(e){if(e.code==='ACCOUNT_BANNED'||e.status===403)
 if(ACCOUNT.banned||!NET.r)return;
 const ps=NET.r.peers().filter(p=>p.kind==='viewer');
 if(ps.length>4)return;
+if(ps.length>2)n=4;
 NET.mode='standard';
 NET.seed=1+Math.floor(Math.random()*1e9);
 NET.on=1;
@@ -1670,7 +1671,7 @@ function applyBotSnapshot(payload){
     const k=.65;bot.p.x+=(x-bot.p.x)*k;bot.p.y+=(y-bot.p.y)*k;bot.p.z+=(z-bot.p.z)*k;bot.g.rotation.y=yaw;bot.hp=hp;bot.sh=sh;
   }
 }
-function applyFFAPlayerHit(targetPeer,damage,attackerPeer){if(!NET.host||NET.mode!=='ffa'||!NET.r||!targetPeer)return;const peers=NET.r.peers(),attacker=peers.find(p=>p.peer===attackerPeer),victim=peers.find(p=>p.peer===targetPeer);if(!attacker||!attacker.presence||attacker.presence.al!==1||!victim||!victim.presence||victim.presence.al!==1)return;const amount=Math.max(0,Math.min(160,Number(damage)||0));if(!amount)return;if(targetPeer===NET.peerId){const wasAlive=!!P.alive;hurt(amount);if(wasAlive&&!P.alive)NET.r.send({type:'kill',target:attackerPeer});return}const b=NET.rm[targetPeer];if(!b||b.dead||!b.playerAvatar)return;let remaining=amount;if(b.sh>0){const absorbed=Math.min(b.sh,remaining);b.sh-=absorbed;remaining-=absorbed}b.hp=Math.max(0,(Number(b.hp)||100)-remaining);NET.r.send({type:'playerDamage',target:targetPeer,damage:amount});if(b.hp<=0){b.dead=1;rmRemote(b);NET.r.send({type:'kill',target:attackerPeer})}}
+function applyFFAPlayerHit(targetPeer,damage,attackerPeer){if(!NET.host||NET.mode!=='ffa'||!NET.r||!targetPeer)return;const peers=NET.r.peers(),attacker=peers.find(p=>p.peer===attackerPeer),victim=peers.find(p=>p.peer===targetPeer);if(!attacker||!attacker.presence||attacker.presence.al!==1||!victim||!victim.presence||victim.presence.al!==1)return;const amount=Math.max(0,Math.min(160,Number(damage)||0));if(!amount)return;if(targetPeer===NET.peerId){const wasAlive=!!P.alive;hurt(amount);if(wasAlive&&!P.alive){if(attackerPeer===NET.peerId){kills++;msg('撃破！ '+kills+'キル')}else NET.r.send({type:'kill',target:attackerPeer})}return}const b=NET.rm[targetPeer];if(!b||b.dead||!b.playerAvatar)return;let remaining=amount;if(b.sh>0){const absorbed=Math.min(b.sh,remaining);b.sh-=absorbed;remaining-=absorbed}b.hp=Math.max(0,(Number(b.hp)||100)-remaining);NET.r.send({type:'playerDamage',target:targetPeer,damage:amount});if(b.hp<=0){b.dead=1;rmRemote(b);if(attackerPeer===NET.peerId){kills++;msg('撃破！ '+kills+'キル')}else NET.r.send({type:'kill',target:attackerPeer})}}
 function hitFFAPlayer(b,damage,head){if(!NET.on||!NET.r||NET.mode!=='ffa'||!b.playerPeer)return;const amount=Math.max(0,Math.min(160,Number(damage)||0));if(!amount)return;if(NET.host)applyFFAPlayerHit(b.playerPeer,amount,NET.peerId);else NET.r.send({type:'playerHit',target:b.playerPeer,damage:amount,head:!!head})}
 function receiveGameMessage(payload,from){
   if(!payload||typeof payload!=='object')return;
