@@ -15,6 +15,8 @@ const ADMIN_LOGIN_WINDOW = 15 * 60 * 1000;
 const adminSessions = new Map();
 const adminLoginAttempts = new Map();
 const chatRateLimits = new Map();
+const adminChatRateLimits = new Map();
+const ADMIN_DM_MARKER = '\u2063';
 let warnedBanTableMissing = false;
 const rooms = new Map();
 const onlineUsers = new Map();
@@ -127,6 +129,22 @@ async function isFriendPair(userId, friendId) {
     })
   ]);
   return !!((forward && forward.length) || (backward && backward.length));
+}
+async function hasAdminDmPair(userId, otherId) {
+  if (!userId || !otherId || userId === otherId) return false;
+  const rows = await dbRequest('sr_friend_messages', {
+    query: q({
+      select: 'message',
+      or: '(and(from_id.eq.' + userId + ',to_id.eq.' + otherId + '),and(from_id.eq.' + otherId + ',to_id.eq.' + userId + '))',
+      order: 'created_at.desc',
+      limit: '100'
+    })
+  });
+  return (rows || []).some(row => typeof row.message === 'string' && row.message.startsWith(ADMIN_DM_MARKER));
+}
+async function canChatPair(userId, otherId) {
+  if (await isFriendPair(userId, otherId)) return true;
+  return hasAdminDmPair(userId, otherId);
 }
 async function authUserByToken(token) {
   if (!token) return null;
@@ -249,6 +267,38 @@ async function handleApi(req, res, url) {
     if (route.startsWith('/api/admin/')) {
       const admin = getAdminSession(req);
       if (!admin) return json(res, 401, { error: '管理者認証の有効期限が切れました。もう一度ログインしてください。' });
+      if (method === 'POST' && route === '/api/admin/chat') {
+        const body = await readBody(req);
+        const targetId = String(body.targetId || '').trim().toUpperCase();
+        const message = String(body.message || '').trim();
+        if (!/^SR-[A-F0-9]{6}$/.test(targetId)) return json(res, 400, { error: '送り先のプレイヤーIDが正しくありません。' });
+        if (!message || message.length > 500 || message.includes(ADMIN_DM_MARKER)) return json(res, 400, { error: 'メッセージは1〜500文字で入力してください。' });
+        const targets = await getPlayers([targetId]);
+        if (!targets.length) return json(res, 404, { error: '送り先のプレイヤーが見つかりません。' });
+        const now = Date.now();
+        const recent = (adminChatRateLimits.get(admin.playerId) || []).filter(time => now - time < 5000);
+        if (recent.length >= 20) return json(res, 429, { error: '送信が速すぎます。少し待ってください。' });
+        recent.push(now);
+        adminChatRateLimits.set(admin.playerId, recent);
+        let saved;
+        try {
+          const rows = await dbRequest('sr_friend_messages', {
+            method: 'POST',
+            body: { from_id: admin.playerId, to_id: targetId, message: ADMIN_DM_MARKER + message }
+          });
+          saved = rows && rows[0] ? rows[0] : null;
+        } catch (err) {
+          if (err.dbCode === 'PGRST205') {
+            return json(res, 503, { code: 'CHAT_TABLE_MISSING', error: 'チャット用テーブル sr_friend_messages がまだ作成されていません。Supabase SQL Editorでチャット用SQLを実行してください。' });
+          }
+          throw err;
+        }
+        return json(res, 201, {
+          ok: true,
+          target: { id: targets[0].id, name: targets[0].name },
+          message: saved ? { id: saved.id, createdAt: saved.created_at } : null
+        });
+      }
       if (method === 'POST' && route === '/api/admin/logout') {
         const header = String(req.headers.authorization || '');
         const token = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -508,10 +558,44 @@ async function handleApi(req, res, url) {
       const outgoing = outgoingRows.map(x => ({ id: x.id, to: x.to_id, toName: byId[x.to_id]?.name || 'Player' }));
       return json(res, 200, { friends, incoming, outgoing });
     }
+    if (method === 'GET' && route === '/api/chat/notifications') {
+      const requestedAfter = Date.parse(String(url.searchParams.get('after') || ''));
+      const after = Number.isFinite(requestedAfter) ? new Date(requestedAfter).toISOString() : new Date(Date.now() - 5000).toISOString();
+      let rows;
+      try {
+        rows = await dbRequest('sr_friend_messages', {
+          query: q({
+            select: 'id,from_id,to_id,message,created_at',
+            to_id: 'eq.' + user.id,
+            created_at: 'gt.' + after,
+            order: 'created_at.asc',
+            limit: '50'
+          })
+        });
+      } catch (err) {
+        if (err.dbCode === 'PGRST205') return json(res, 503, { code: 'CHAT_TABLE_MISSING', error: 'チャット用テーブル sr_friend_messages がまだ作成されていません。' });
+        throw err;
+      }
+      const people = await getPlayers((rows || []).map(row => row.from_id));
+      const names = Object.fromEntries(people.map(person => [person.id, person.name]));
+      return json(res, 200, {
+        notifications: (rows || []).map(row => {
+          const fromAdmin = typeof row.message === 'string' && row.message.startsWith(ADMIN_DM_MARKER);
+          return {
+            id: row.id,
+            fromId: row.from_id,
+            fromName: fromAdmin ? '管理者' : (names[row.from_id] || 'Player'),
+            fromAdmin,
+            message: fromAdmin ? row.message.slice(ADMIN_DM_MARKER.length) : row.message,
+            createdAt: row.created_at
+          };
+        }),
+        checkedAt: new Date().toISOString()
+      });
+    }
     if (method === 'GET' && route === '/api/chat') {
       const targetId = String(url.searchParams.get('with') || '').trim().toUpperCase();
       if (!/^SR-[A-F0-9]{6}$/.test(targetId)) return json(res, 400, { error: '相手のプレイヤーIDが正しくありません。' });
-      if (!await isFriendPair(user.id, targetId)) return json(res, 403, { error: 'フレンドとのみチャットできます。' });
       let messages, people;
       try {
         [messages, people] = await Promise.all([
@@ -534,13 +618,20 @@ async function handleApi(req, res, url) {
         }
         throw err;
       }
+      const isFriend = await isFriendPair(user.id, targetId);
+      const hasAdminConversation = (messages || []).some(row => typeof row.message === 'string' && row.message.startsWith(ADMIN_DM_MARKER));
+      if (!isFriend && !hasAdminConversation) return json(res, 403, { error: 'フレンド、または管理者からDMが届いた相手とのみチャットできます。' });
       return json(res, 200, {
         peer: people[0] ? { id: people[0].id, name: people[0].name } : { id: targetId, name: 'Player' },
-        messages: messages.reverse().map(row => ({
-          id: row.id, fromId: row.from_id, toId: row.to_id,
-          message: row.message, createdAt: row.created_at,
-          mine: row.from_id === user.id
-        }))
+        messages: messages.reverse().map(row => {
+          const fromAdmin = typeof row.message === 'string' && row.message.startsWith(ADMIN_DM_MARKER);
+          return {
+            id: row.id, fromId: row.from_id, toId: row.to_id,
+            message: fromAdmin ? row.message.slice(ADMIN_DM_MARKER.length) : row.message,
+            fromAdmin, createdAt: row.created_at,
+            mine: row.from_id === user.id
+          };
+        })
       });
     }
     if (method === 'POST' && route === '/api/chat') {
@@ -548,8 +639,8 @@ async function handleApi(req, res, url) {
       const targetId = String(body.targetId || '').trim().toUpperCase();
       const message = String(body.message || '').trim();
       if (!/^SR-[A-F0-9]{6}$/.test(targetId)) return json(res, 400, { error: '相手のプレイヤーIDが正しくありません。' });
-      if (!message || message.length > 500) return json(res, 400, { error: 'メッセージは1〜500文字で入力してください。' });
-      if (!await isFriendPair(user.id, targetId)) return json(res, 403, { error: 'フレンドとのみチャットできます。' });
+      if (!message || message.length > 500 || message.includes(ADMIN_DM_MARKER)) return json(res, 400, { error: 'メッセージは1〜500文字で入力してください。' });
+      if (!await canChatPair(user.id, targetId)) return json(res, 403, { error: 'フレンド、または管理者からDMが届いた相手とのみチャットできます。' });
       if (await getBanRecord(targetId)) return json(res, 403, { error: 'このフレンドは現在利用停止中です。' });
       const now = Date.now();
       const recent = (chatRateLimits.get(user.id) || []).filter(time => now - time < 5000);
