@@ -1335,7 +1335,7 @@ function msg(t){$('msg').textContent=t;msgT=2.5}
 const AC=new(window.AudioContext||window.webkitAudioContext)();let nb;
 function snd(v=.3,len=.12){try{if(!nb){nb=AC.createBuffer(1,AC.sampleRate*.3,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*9)}
 const s=AC.createBufferSource(),g=AC.createGain();s.buffer=nb;g.gain.value=v;s.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
-const NET={r:null,code:'',host:false,on:0,mode:'standard',rm:{},seed:0,peerId:'',botMap:{},botSyncT:0,matchEnded:false,name:'P'+Math.floor(Math.random()*900+100)},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const NET={r:null,code:'',host:false,on:0,mode:'standard',rm:{},seed:0,peerId:'',botMap:{},botSyncT:0,matchEnded:false,ffaEndPendingAt:0,ffaPlacements:{},name:'P'+Math.floor(Math.random()*900+100)},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
 const ACCOUNT={id:'',token:'',user:null,ready:null,banned:false,banMessage:''};
 
@@ -1557,7 +1557,7 @@ function rmRemote(b){if(b.dead)return;b.dead=1;scene.remove(b.g);b.ms.forEach(m=
 function netTick(dt){if(!NET.on)return;nT-=dt;if(nT<=0){nT=.1;NET.r.presence({x:+P.p.x.toFixed(2),y:+P.p.y.toFixed(2),z:+P.p.z.toFixed(2),yw:+P.yaw.toFixed(2),hp:Math.ceil(P.hp),shield:Math.ceil(P.sh),al:P.alive?(P.down?2:1):0,dn:P.down?Math.ceil(P.downTimer):0,rvTo:P.reviveTarget||null,rv:+(P.reviveT||0).toFixed(2),sh:lastShot,nm:NET.name,mode:NET.mode,ready:NET.mode==='ffa'?1:0})}
 const ps=NET.r.peers(),ids=new Set(ps.map(p=>p.peer));const serverHost=ps.find(p=>p.presence&&p.presence.hs);if(serverHost){const amHost=!!serverHost.isMe;if(amHost!==NET.host){NET.host=amHost;if(NET.host)bots.filter(b=>b.team!==0&&!b.dead).forEach(b=>{b.remote=0})}}P.reviveReceived=0;for(const peer of ps){if(!peer.isMe&&peer.presence&&peer.presence.rvTo===NET.peerId)P.reviveReceived=Math.max(P.reviveReceived,Math.min(5,+peer.presence.rv||0))}if(P.down&&P.reviveReceived>=5)finishRevive();if(P.down&&!ps.some(peer=>!peer.isMe&&peer.presence&&peer.presence.al===1))die(true);for(const id in NET.rm){const b=NET.rm[id];if(!ids.has(id)&&!b.dead){rmRemote(b);msg('フレンドが退出しました')}}
 for(const p of ps){if(p.isMe)continue;const b=NET.rm[p.peer],s=p.presence;if(!b||b.dead||s.x===undefined)continue;if(s.al===0){rmRemote(b);msg('フレンドが脱落した！');continue}
-const k=Math.min(1,dt*10);b.p.x+=(s.x-b.p.x)*k;b.p.y+=(s.y-b.p.y)*k;b.p.z+=(s.z-b.p.z)*k;b.g.rotation.y=s.yw;b.g.rotation.z=s.al===2?Math.PI/2:0;b.down=s.al===2;b.hp=Number.isFinite(s.hp)?s.hp:100;b.sh=Number.isFinite(s.shield)?s.shield:0;
+const k=Math.min(1,dt*10);b.p.x+=(s.x-b.p.x)*k;b.p.y+=(s.y-b.p.y)*k;b.p.z+=(s.z-b.p.z)*k;b.g.rotation.y=s.yw;b.g.rotation.z=s.al===2?Math.PI/2:0;b.down=s.al===2;if(NET.mode==='ffa'&&NET.host&&b.playerAvatar){const ph=Number(s.hp),psh=Number(s.shield);if(Number.isFinite(ph)&&ph!==b._presenceHp){b.hp=ph;b._presenceHp=ph}if(Number.isFinite(psh)&&psh!==b._presenceShield){b.sh=psh;b._presenceShield=psh}}else{b.hp=Number.isFinite(s.hp)?s.hp:100;b.sh=Number.isFinite(s.shield)?s.shield:0}
 if(s.sh&&s.sh.i!==b.si){b.si=s.sh.i;const shotA=V(...s.sh.a),shotB=V(...s.sh.b);tracer(shotA,clipShotToWorld(shotA,shotB),0x66ccff);snd(.15)}}if(NET.host&&(state==='play'||(NET.mode==='ffa'&&state==='over')))checkEnd();syncGameWorld(dt);}
 const sctx=$('snd').getContext('2d'),snds=[];
 function addSnd(p,type){const d=Math.hypot(p.x-P.p.x,p.z-P.p.z);if(d>(type==='gun'?70:25)||d<1)return;snds.push({x:p.x,z:p.z,type,t0:T0,life:type==='gun'?2.5:1.6});if(type==='gun'&&d<120)snd(.25*(1-d/120))}
@@ -1671,8 +1671,46 @@ function applyBotSnapshot(payload){
     const k=.65;bot.p.x+=(x-bot.p.x)*k;bot.p.y+=(y-bot.p.y)*k;bot.p.z+=(z-bot.p.z)*k;bot.g.rotation.y=yaw;bot.hp=hp;bot.sh=sh;
   }
 }
-function applyFFAPlayerHit(targetPeer,damage,attackerPeer){if(!NET.host||NET.mode!=='ffa'||!NET.r||!targetPeer)return;const peers=NET.r.peers(),attacker=peers.find(p=>p.peer===attackerPeer),victim=peers.find(p=>p.peer===targetPeer);if(!attacker||!attacker.presence||attacker.presence.al!==1||!victim||!victim.presence||victim.presence.al!==1)return;const amount=Math.max(0,Math.min(160,Number(damage)||0));if(!amount)return;if(targetPeer===NET.peerId){const wasAlive=!!P.alive;hurt(amount);if(wasAlive&&!P.alive){if(attackerPeer===NET.peerId){kills++;msg('撃破！ '+kills+'キル')}else NET.r.send({type:'kill',target:attackerPeer})}return}const b=NET.rm[targetPeer];if(!b||b.dead||!b.playerAvatar)return;let remaining=amount;if(b.sh>0){const absorbed=Math.min(b.sh,remaining);b.sh-=absorbed;remaining-=absorbed}b.hp=Math.max(0,(Number(b.hp)||100)-remaining);NET.r.send({type:'playerDamage',target:targetPeer,damage:amount});if(b.hp<=0){b.dead=1;rmRemote(b);if(attackerPeer===NET.peerId){kills++;msg('撃破！ '+kills+'キル')}else NET.r.send({type:'kill',target:attackerPeer})}}
-function hitFFAPlayer(b,damage,head){if(!NET.on||!NET.r||NET.mode!=='ffa'||!b.playerPeer)return;const amount=Math.max(0,Math.min(160,Number(damage)||0));if(!amount)return;if(NET.host)applyFFAPlayerHit(b.playerPeer,amount,NET.peerId);else NET.r.send({type:'playerHit',target:b.playerPeer,damage:amount,head:!!head})}
+function showFFAHitConfirm(amount,head){
+ const n=Math.max(1,Math.round(Number(amount)||0));
+ $('cross').classList.add('h');setTimeout(()=>$('cross').classList.remove('h'),120);
+ msg((head?'ヘッドショット！ ':'命中！ ')+n+' ダメージ');
+}
+function applyFFAPlayerHit(targetPeer,damage,attackerPeer,head){
+ if(!NET.host||NET.mode!=='ffa'||!NET.r||!targetPeer||NET.matchEnded)return;
+ const peers=NET.r.peers(),attacker=peers.find(p=>p.peer===attackerPeer),victim=peers.find(p=>p.peer===targetPeer);
+ if(!attacker||!attacker.presence||attacker.presence.al!==1||!victim||!victim.presence||victim.presence.al!==1)return;
+ const amount=Math.max(0,Math.min(160,Number(damage)||0));if(!amount)return;
+ if(targetPeer===NET.peerId){
+  if(!P.alive)return;
+  const wasAlive=!!P.alive;hurt(amount);
+  if(attackerPeer===NET.peerId)showFFAHitConfirm(amount,head);
+  else NET.r.send({type:'playerHitConfirm',target:targetPeer,attacker:attackerPeer,damage:amount,head:!!head});
+  if(wasAlive&&!P.alive){
+   if(attackerPeer===NET.peerId){kills++;msg('撃破！ '+kills+'キル')}
+   else NET.r.send({type:'kill',target:attackerPeer});
+  }
+  return;
+ }
+ const b=NET.rm[targetPeer];if(!b||b.dead||!b.playerAvatar)return;
+ let remaining=amount;
+ if(b.sh>0){const absorbed=Math.min(b.sh,remaining);b.sh-=absorbed;remaining-=absorbed}
+ b.hp=Math.max(0,(Number(b.hp)||100)-remaining);
+ NET.r.send({type:'playerDamage',target:targetPeer,damage:amount});
+ if(attackerPeer===NET.peerId)showFFAHitConfirm(amount,head);
+ else NET.r.send({type:'playerHitConfirm',target:targetPeer,attacker:attackerPeer,damage:amount,head:!!head});
+ if(b.hp<=0){
+  b.dead=1;rmRemote(b);
+  if(attackerPeer===NET.peerId){kills++;msg('撃破！ '+kills+'キル')}
+  else NET.r.send({type:'kill',target:attackerPeer});
+ }
+}
+function hitFFAPlayer(b,damage,head){
+ if(!NET.on||!NET.r||NET.mode!=='ffa'||!b.playerPeer)return;
+ const amount=Math.max(0,Math.min(160,Number(damage)||0));if(!amount)return;
+ if(NET.host)applyFFAPlayerHit(b.playerPeer,amount,NET.peerId,head);
+ else NET.r.send({type:'playerHit',target:b.playerPeer,damage:amount,head:!!head});
+}
 function receiveGameMessage(payload,from){
   if(!payload||typeof payload!=='object')return;
   if(payload.type==='bots'){applyBotSnapshot(payload);if(payload.storm&&!NET.host)Object.assign(S,payload.storm)}
@@ -1697,11 +1735,13 @@ function receiveGameMessage(payload,from){
     if(typeof payload.id==='string')removeBuildPieceLocal(payload.id);
   }
   else if(payload.type==='botHit'&&NET.host){const bot=bots.find(q=>q.netId===Number(payload.id)&&q.team!==0&&!q.dead);if(bot){bot.lastHitBy=from;hitBot(bot,Math.min(200,Math.max(0,Number(payload.damage)||0)),0,!!payload.head)}}
-  else if(payload.type==='playerHit'&&NET.host&&NET.mode==='ffa')applyFFAPlayerHit(payload.target,payload.damage,from)
+  else if(payload.type==='playerHit'&&NET.host&&NET.mode==='ffa')applyFFAPlayerHit(payload.target,payload.damage,from,!!payload.head)
   else if(payload.type==='playerDamage'&&payload.target===NET.peerId)hurt(Math.min(160,Math.max(0,Number(payload.damage)||0)));
+  else if(payload.type==='playerHitConfirm'&&payload.attacker===NET.peerId)showFFAHitConfirm(payload.damage,payload.head);
+  else if(payload.type==='ffaPlacement'&&payload.target===NET.peerId){const place=Math.max(1,Math.min(8,Math.floor(Number(payload.placement)||8)));ffaPlacement=place;if(state==='over')over(false,place);}
   else if(payload.type==='drop'&&!NET.host&&state==='play'){const x=Number(payload.x),z=Number(payload.z),y=Number(payload.y);if([x,z,y].every(Number.isFinite)&&typeof payload.kind==='string')spawnItem(x,z,payload.kind,payload.item||{},y)}
   else if(payload.type==='kill'&&payload.target===NET.peerId){kills++;msg('撃破！ '+kills+'キル')}
-  else if(payload.type==='matchEnd'){NET.matchEnded=true;if(state==='play'||state==='over')over(payload.winner?payload.winner===NET.peerId:!!payload.win)}
+  else if(payload.type==='matchEnd'){NET.matchEnded=true;if(NET.mode==='ffa'){const place=payload.placements&&Number(payload.placements[NET.peerId]);if(Number.isInteger(place)&&place>=1&&place<=8)ffaPlacement=place;const won=!!payload.winner&&payload.winner===NET.peerId;over(won,Number.isInteger(place)&&place>=1&&place<=8?place:(won?1:(ffaPlacement||2)),!!payload.draw)}else if(state==='play'||state==='over')over(payload.winner?payload.winner===NET.peerId:!!payload.win)}
 }
 function syncGameWorld(dt){
   if(!NET.on||!NET.host||!NET.r||NET.matchEnded)return;
@@ -1819,14 +1859,55 @@ function finishMatch(win){if(NET.on&&NET.host){if(NET.matchEnded)return;NET.matc
 function checkEnd(){
 if(NET.mode==='ffa'){
  if(!NET.on||!NET.host||!NET.r||NET.matchEnded||state==='menu')return;
- const peers=NET.r.peers();
+ let peers=NET.r.peers();
  if(peers.length<2||!peers.every(p=>p.presence&&p.presence.mode==='ffa'&&p.presence.ready===1))return;
- const alive=peers.filter(p=>p.isMe?(P.alive&&!P.down):(p.presence&&p.presence.al===1));
- if(alive.length>1)return;
- const winner=alive.length===1?alive[0].peer:'';
+ const aliveNow=list=>list.filter(p=>{
+  if(p.isMe)return !!P.alive&&!P.down;
+  const proxy=NET.rm[p.peer];
+  return !!(p.presence&&p.presence.al===1)&&!(proxy&&proxy.playerAvatar&&proxy.dead);
+ });
+ const recordPlace=(peer,place)=>{
+  NET.ffaPlacements[peer.peer]=place;
+  if(peer.isMe){ffaPlacement=place;if(state==='over')over(false,place)}
+  else NET.r.send({type:'ffaPlacement',target:peer.peer,placement:place});
+ };
+ const finishDraw=list=>{
+  list.filter(p=>!NET.ffaPlacements[p.peer]).forEach(p=>recordPlace(p,1));
+  NET.matchEnded=true;
+  NET.r.send({type:'matchEnd',win:false,winner:'',draw:true,placements:NET.ffaPlacements});
+  over(false,NET.ffaPlacements[NET.peerId]||1,true);
+ };
+ let alive=aliveNow(peers);
+ if(alive.length===0){finishDraw(peers);return}
+ if(alive.length>1){
+  NET.ffaEndPendingAt=0;
+  const dead=peers.filter(p=>{
+   const proxy=NET.rm[p.peer];
+   const isDead=p.isMe?!P.alive:(!p.presence||p.presence.al!==1||(proxy&&proxy.playerAvatar&&proxy.dead));
+   return isDead&&!NET.ffaPlacements[p.peer];
+  });
+  dead.forEach(p=>recordPlace(p,Math.max(2,peers.length-Object.keys(NET.ffaPlacements).length)));
+  return;
+ }
+ if(!NET.ffaEndPendingAt){NET.ffaEndPendingAt=Date.now();return}
+ if(Date.now()-NET.ffaEndPendingAt<450)return;
+ peers=NET.r.peers();
+ alive=aliveNow(peers);
+ if(alive.length>1){NET.ffaEndPendingAt=0;return}
+ if(alive.length===0){finishDraw(peers);return}
+ const dead=peers.filter(p=>{
+  const proxy=NET.rm[p.peer];
+  const isDead=p.isMe?!P.alive:(!p.presence||p.presence.al!==1||(proxy&&proxy.playerAvatar&&proxy.dead));
+  return isDead&&!NET.ffaPlacements[p.peer];
+ });
+ dead.forEach(p=>recordPlace(p,Math.max(2,peers.length-Object.keys(NET.ffaPlacements).length)));
+ const winner=alive[0];
+ NET.ffaPlacements[winner.peer]=1;
+ if(winner.isMe)ffaPlacement=1;
  NET.matchEnded=true;
- NET.r.send({type:'matchEnd',win:winner===NET.peerId,winner});
- if(winner===NET.peerId){ffaPlacement=1;over(true)}
+ NET.r.send({type:'matchEnd',win:winner.peer===NET.peerId,winner:winner.peer,draw:false,placements:NET.ffaPlacements});
+ if(winner.peer===NET.peerId)over(true,1);
+ else over(false,NET.ffaPlacements[NET.peerId]||2);
  return;
 }
 enemies=bots.filter(b=>!b.dead&&b.team!==0).length;
@@ -1842,8 +1923,7 @@ if(NET.mode==='ffa'&&NET.on){
  if(!P.alive)return;
  P.down=0;P.alive=0;P.hp=0;P.use=0;P.rl=0;P.reviveTarget='';P.reviveT=0;
  if(NET.r)NET.r.presence({mode:'ffa',ready:1,al:0,hp:0,shield:0,dn:0,rvTo:null,rv:0});
- const aliveOthers=NET.r?NET.r.peers().filter(p=>!p.isMe&&p.presence&&p.presence.al===1).length:0;
- ffaPlacement=Math.max(2,Math.min(8,aliveOthers+1));
+ ffaPlacement=0;
  over(false);
  if(NET.host)checkEnd();
  return;
@@ -1861,15 +1941,27 @@ if(NET.on&&NET.host)finishMatch(false);else over(0);
 function finishRevive(){if(!P.down||!P.alive)return;P.down=0;P.downTimer=0;P.hp=40;P.sh=0;P.reviveT=0;P.reviveTarget='';if(NET.on)NET.r.presence({al:1,hp:40,dn:0,rvTo:null,rv:0});msg('蘇生成功！ HP40で復活！')}
 function nearestDownedFriend(){if(!NET.on)return null;let best=null,dist=4.6;for(const id in NET.rm){const b=NET.rm[id];if(!b||b.dead||!b.down)continue;const d=P.p.distanceTo(b.p);if(d<dist){dist=d;best={id,b,dist:d}}}return best}
 function updateRevive(dt){if(!NET.on||!NET.r||!P.alive||P.down)return;const target=keys.KeyF?nearestDownedFriend():null;if(target){if(P.reviveTarget!==target.id){P.reviveTarget=target.id;P.reviveT=0}P.reviveT=Math.min(5,P.reviveT+dt);NET.r.presence({rvTo:target.id,rv:+P.reviveT.toFixed(2)});$('msg').textContent='蘇生中 '+Math.floor(P.reviveT/5*100)+'%（Fキー長押し）'}else if(P.reviveTarget){P.reviveTarget='';P.reviveT=0;NET.r.presence({rvTo:null,rv:0})}}
-function over(w){
-if(state==='over')return;
-state='over';document.exitPointerLock&&document.exitPointerLock();const e=$('end');e.style.display='flex';
+function over(w,finalPlacement,draw=false){
+const finalFFA=NET.mode==='ffa'&&Number.isInteger(finalPlacement)&&finalPlacement>=1&&finalPlacement<=8;
+if(state==='over'&&!(NET.mode==='ffa'&&finalFFA))return;
+state='over';
+if(finalFFA)ffaPlacement=finalPlacement;
+document.exitPointerLock&&document.exitPointerLock();
+const e=$('end');e.style.display='flex';
 const remainingTeams=new Set(bots.filter(b=>!b.dead&&b.team!==0).map(b=>b.team)).size;
-const placement=NET.mode==='ffa'?(w?1:(ffaPlacement||Math.max(2,Math.min(8,NET.r?NET.r.peers().filter(p=>!p.isMe&&p.presence&&p.presence.al===1).length+1:2)))):(w?1:Math.max(2,Math.min(48,remainingTeams+1)));
+const placement=NET.mode==='ffa'?(finalFFA?finalPlacement:(ffaPlacement||0)):(w?1:Math.max(2,Math.min(48,remainingTeams+1)));
 e.style.background=w?'radial-gradient(circle,#7a5400dd,#000e)':'#000c';
-e.innerHTML=w?'<div class="vic"><div class="v1">#1</div><h1>VICTORY ROYALE</h1><div class="v2">ビクトリーロイヤル！ 1位</div><div>キル数: '+kills+' / 生存時間: '+Math.floor(T0/60)+'分'+Math.floor(T0%60)+'秒</div></div>':'<h1 style="color:#f66">ELIMINATED</h1><div>順位: '+placement+' 位 / '+kills+' キル</div>';
+if(NET.mode==='ffa'&&draw){
+ e.innerHTML='<h1 style="color:#ffd84a">DRAW</h1><div>同時脱落！ 同率1位</div><div>キル数: '+kills+'</div>';
+}else if(NET.mode==='ffa'&&!finalFFA&&!w){
+ e.innerHTML='<h1 style="color:#f66">ELIMINATED</h1><div>順位を判定中...</div><div>キル数: '+kills+'</div>';
+}else if(NET.mode==='ffa'){
+ e.innerHTML=w?'<div class="vic"><div class="v1">#1</div><h1>VICTORY ROYALE</h1><div class="v2">ビクトリーロイヤル！ 1位</div><div>キル数: '+kills+' / 生存時間: '+Math.floor(T0/60)+'分'+Math.floor(T0%60)+'秒</div></div>':'<h1 style="color:#f66">ELIMINATED</h1><div>順位: '+placement+' 位 / '+kills+' キル</div>';
+}else{
+ e.innerHTML=w?'<div class="vic"><div class="v1">#1</div><h1>VICTORY ROYALE</h1><div class="v2">ビクトリーロイヤル！ 1位</div><div>キル数: '+kills+' / 生存時間: '+Math.floor(T0/60)+'分'+Math.floor(T0%60)+'秒</div></div>':'<h1 style="color:#f66">ELIMINATED</h1><div>順位: '+placement+' 位 / '+kills+' キル</div>';
+}
 e.innerHTML+='<div id="matchProgressReward">報酬を集計中...</div><button onclick="location.reload()">もう一度</button>';
-submitMatchProgress(!!w,placement);
+if(NET.mode!=='ffa'||finalFFA)submitMatchProgress(!!w,NET.mode==='ffa'?placement:(w?1:placement));
 }
 async function start(n,requestedMode){
 if(ACCOUNT.banned)return;
@@ -1879,7 +1971,7 @@ try{await loadPlayerProgress()}catch(error){console.warn('成長データを読�
 NET.mode=requestedMode==='ffa'?'ffa':'standard';
 progressionSubmitted=false;activeMatchId=newProgressMatchId();ffaPlacement=0;kills=0;T0=0;
 AC.resume();P.wood=300;buildMode=false;buildCounter=0;buildPieces.clear();buildPending=false;buildPendingId='';buildHudDirty=true;
-teamSize=NET.mode==='ffa'?1:n;NET.botMap={};NET.botSyncT=0;NET.matchEnded=false;botIdCounter=0;
+teamSize=NET.mode==='ffa'?1:n;NET.botMap={};NET.botSyncT=0;NET.matchEnded=false;NET.ffaEndPendingAt=0;NET.ffaPlacements={};botIdCounter=0;
 P.alive=1;P.down=0;P.hp=100;P.sh=0;P.air=1;P.vy=0;
 $('menu').style.display='none';$('lobby').style.display='none';
 const rr=Math.random;
@@ -1898,6 +1990,7 @@ if(NET.mode==='ffa'){
   b.remote=1;b.playerAvatar=1;b.playerPeer=peer.peer;b.playerName=(peer.presence&&peer.presence.nm)||'Player';
   b.hp=Number.isFinite(peer.presence&&peer.presence.hp)?peer.presence.hp:100;
   b.sh=Number.isFinite(peer.presence&&peer.presence.shield)?peer.presence.shield:0;
+  b._presenceHp=b.hp;b._presenceShield=b.sh;
   [0,4,5].forEach(index=>{if(b.ms[index])b.ms[index].material=mat(0xc34b5b)});
   NET.rm[peer.peer]=b;
  }
