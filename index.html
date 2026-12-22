@@ -2545,8 +2545,9 @@ async function pollDmNotifications(){
    dmNoticeQueue.push(note);added++;
   }
   if(notes.length){
-   const latest=notes.reduce((value,note)=>Math.max(value,Date.parse(note.createdAt)||0),Date.parse(dmNotificationCursor)||0);
-   if(latest>0)dmNotificationCursor=new Date(latest).toISOString();
+   // Preserve Supabase's original timestamp precision so rapid messages are not skipped.
+   const latest=notes[notes.length-1].createdAt;
+   if(latest&&Number.isFinite(Date.parse(latest)))dmNotificationCursor=latest;
    try{localStorage.setItem(dmCursorStorageKey(),dmNotificationCursor)}catch(error){}
   }
   if(added){
