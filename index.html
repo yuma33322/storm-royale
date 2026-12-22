@@ -87,6 +87,20 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
 #dmNotificationToast span{display:block;margin-top:3px;font-size:12px;line-height:1.4;color:#f7f1df;overflow-wrap:anywhere}
 #dmNotificationToast button{border:1px solid #f7ce68;border-radius:8px;padding:9px 12px;background:#bd8124;color:#fff;font-weight:900;white-space:nowrap}
 #dmNotificationToast button.dm-notice-close{padding:7px 10px;background:#283849;border-color:#66798b}
+#dmNotificationBell{display:none;position:fixed;z-index:20040;right:20px;bottom:20px;width:58px;height:58px;border:2px solid #f1c65c;border-radius:50%;background:linear-gradient(145deg,#263f57,#0d1c2c);box-shadow:0 8px 28px #000b;color:#ffe19a;font-size:27px;cursor:pointer}
+#dmNotificationBell .dm-bell-count{position:absolute;right:-5px;top:-5px;min-width:21px;height:21px;padding:0 5px;display:grid;place-items:center;border:2px solid #101d2b;border-radius:20px;background:#e64d55;color:#fff;font-size:11px;font-weight:900;box-sizing:border-box}
+#dmInboxPanel{display:none;position:fixed;z-index:20045;right:20px;bottom:88px;width:min(370px,calc(100vw - 28px));max-height:min(58vh,520px);overflow:hidden;border:1px solid #466784;border-radius:14px;background:#0b1929;box-shadow:0 16px 50px #000d;color:#eaf5ff;box-sizing:border-box}
+#dmInboxPanel .dm-inbox-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #ffffff20;background:#132a40}
+#dmInboxPanel .dm-inbox-head strong{font-size:14px}
+#dmInboxPanel .dm-inbox-head button{padding:4px 9px;border:1px solid #536d82;border-radius:7px;background:#263e53;color:#fff}
+#dmInboxList{overflow:auto;max-height:calc(min(58vh,520px) - 50px);padding:8px;display:flex;flex-direction:column;gap:7px}
+#dmInboxList .dm-inbox-item{display:block;width:100%;padding:10px 11px;border:1px solid #35536d;border-radius:9px;background:#142a40;color:#eff7ff;text-align:left;cursor:pointer}
+#dmInboxList .dm-inbox-item.admin{border-color:#a17836;background:#302713}
+#dmInboxList .dm-inbox-item b{display:block;font-size:13px}
+#dmInboxList .dm-inbox-item span{display:block;margin-top:4px;font-size:12px;color:#bed0df;overflow-wrap:anywhere}
+#dmInboxList .dm-inbox-item small{display:block;margin-top:5px;color:#91a9bd;font-size:10px}
+#dmInboxList .dm-inbox-empty{padding:22px 12px;text-align:center;color:#9eb3c6;font-size:12px}
+@media(max-width:560px){#dmNotificationBell{right:14px;bottom:14px;width:54px;height:54px}#dmInboxPanel{right:14px;bottom:78px}}
 #adminOverlay .admin-dm-panel{margin:14px 0;padding:15px;border:1px solid #a17836;border-radius:11px;background:linear-gradient(120deg,#31250f,#102338 82%)}
 #adminOverlay .admin-dm-panel h3{margin:4px 0 10px;color:#ffe2a1;font-size:16px}
 #adminOverlay .admin-dm-row{display:flex;flex-wrap:wrap;gap:8px}
@@ -668,6 +682,11 @@ canvas{display:block}.o{position:absolute;pointer-events:none}
   <div class="dm-notice-body"><strong id="dmNotificationTitle">新着DM</strong><span id="dmNotificationText"></span></div>
   <button onclick="openDmNotification()">開く</button>
   <button class="dm-notice-close" onclick="dismissDmNotification()" aria-label="通知を閉じる">×</button>
+</div>
+<button id="dmNotificationBell" type="button" onclick="toggleDmInbox()" aria-label="DM通知一覧を開く">✉<span id="dmNotificationCount" class="dm-bell-count">0</span></button>
+<div id="dmInboxPanel" role="dialog" aria-label="DM通知一覧">
+  <div class="dm-inbox-head"><strong>受信DM・通知一覧</strong><button onclick="toggleDmInbox(false)">閉じる</button></div>
+  <div id="dmInboxList"><div class="dm-inbox-empty">未確認のDMはありません。</div></div>
 </div><div id="adminOverlay" class="pn admin-screen" role="dialog" aria-modal="true" aria-label="管理者パネル">
   <div class="admin-shell">
     <header class="admin-head">
@@ -2455,7 +2474,7 @@ async function adminDeleteUser(playerId){
 }
 let activeChatFriendId='',activeChatFriendName='',chatLoadBusy='',chatViewVersion=0;
 async function openFriendChat(playerId){
-  activeChatFriendId=playerId;activeChatFriendName='';chatViewVersion++;
+  activeChatFriendId=playerId;activeChatFriendName='';chatViewVersion++;clearDmNotificationsFor(playerId);
   document.getElementById('friendChatModal').style.display='flex';
   document.getElementById('friendChatTitle').textContent='フレンドチャット';
   document.getElementById('friendChatStatus').textContent='メッセージを読み込み中...';
@@ -2506,32 +2525,70 @@ async function sendFriendChat(){
 document.getElementById('friendChatInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();sendFriendChat()}});
 setInterval(()=>{if(activeChatFriendId&&document.getElementById('friendChatModal').style.display==='flex')loadFriendChat(true)},3500);
 
-let dmNotificationCursor='',dmNotificationTimer=0,dmNoticeQueue=[],dmNotificationBusy=false;
+let dmNotificationCursor='',dmNotificationTimer=0,dmToastTimer=0,dmNoticeQueue=[],dmNotificationBusy=false,dmToastNote=null;
 function dmCursorStorageKey(){return 'stormRoyaleDmCursor:'+ACCOUNT.id}
 function dmQueueStorageKey(){return 'stormRoyaleDmQueue:'+ACCOUNT.id}
 function saveDmNoticeQueue(){try{localStorage.setItem(dmQueueStorageKey(),JSON.stringify(dmNoticeQueue.slice(-30)))}catch(error){}}
 function loadDmNoticeQueue(){
  try{
   const saved=JSON.parse(localStorage.getItem(dmQueueStorageKey())||'[]');
-  dmNoticeQueue=Array.isArray(saved)?saved.filter(note=>note&&note.fromId&&note.id):[];
+  dmNoticeQueue=Array.isArray(saved)?saved.filter(note=>note&&note.fromId&&note.id).slice(-30):[];
  }catch(error){dmNoticeQueue=[]}
 }
-function renderDmNotification(){
+function renderDmInbox(){
+ const bell=document.getElementById('dmNotificationBell'),count=document.getElementById('dmNotificationCount'),list=document.getElementById('dmInboxList');
+ if(!bell||!count||!list)return;
+ const total=dmNoticeQueue.length;
+ bell.style.display='block';count.textContent=total>99?'99+':String(total);count.style.display=total?'grid':'none';
+ list.innerHTML=total?dmNoticeQueue.slice().reverse().map(note=>{
+  const time=note.createdAt?new Date(note.createdAt).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  return '<button class="dm-inbox-item '+(note.fromAdmin?'admin':'')+'" onclick="openDmInboxItem(&quot;'+esc(note.id)+'&quot;)"><b>'+(note.fromAdmin?'★ 管理者':esc(note.fromName||'プレイヤー'))+'</b><span>'+esc(String(note.message||'').slice(0,180))+'</span><small>'+esc(time)+' · 開いて返信する</small></button>';
+ }).join(''):'<div class="dm-inbox-empty">未確認のDMはありません。</div>';
+}
+function hideDmToast(){
+ const toast=document.getElementById('dmNotificationToast');
+ if(toast)toast.style.display='none';
+ if(dmToastTimer){clearTimeout(dmToastTimer);dmToastTimer=0}
+ dmToastNote=null;
+}
+function showDmToast(note){
+ if(!note)return;
  const toast=document.getElementById('dmNotificationToast');
  if(!toast)return;
- const note=dmNoticeQueue[0];
- if(!note){toast.style.display='none';return}
+ dmToastNote=note;
  document.getElementById('dmNotificationTitle').textContent=note.fromAdmin?'管理者から新着DM！':'新着DMが届きました！';
- document.getElementById('dmNotificationText').textContent=(note.fromName||'プレイヤー')+'：'+String(note.message||'').slice(0,90)+(dmNoticeQueue.length>1?'　（ほか '+(dmNoticeQueue.length-1)+' 件）':'');
+ document.getElementById('dmNotificationText').textContent=(note.fromName||'プレイヤー')+'：'+String(note.message||'').slice(0,90);
  toast.style.display='flex';
+ if(dmToastTimer)clearTimeout(dmToastTimer);
+ dmToastTimer=setTimeout(hideDmToast,5000);
 }
 function openDmNotification(){
- const note=dmNoticeQueue.shift();
- saveDmNoticeQueue();renderDmNotification();
+ const note=dmToastNote;
+ hideDmToast();
  if(note&&note.fromId)openFriendChat(note.fromId);
 }
-function dismissDmNotification(){
- dmNoticeQueue.shift();saveDmNoticeQueue();renderDmNotification();
+function dismissDmNotification(){hideDmToast()}
+function toggleDmInbox(force){
+ const panel=document.getElementById('dmInboxPanel');
+ if(!panel)return;
+ const open=typeof force==='boolean'?force:panel.style.display!=='block';
+ panel.style.display=open?'block':'none';
+ renderDmInbox();
+}
+function clearDmNotificationsFor(playerId){
+ const id=String(playerId||'');
+ if(!id)return;
+ const before=dmNoticeQueue.length;
+ dmNoticeQueue=dmNoticeQueue.filter(note=>note.fromId!==id);
+ if(before!==dmNoticeQueue.length)saveDmNoticeQueue();
+ if(dmToastNote&&dmToastNote.fromId===id)hideDmToast();
+ renderDmInbox();
+}
+function openDmInboxItem(notificationId){
+ const note=dmNoticeQueue.find(item=>item.id===notificationId);
+ if(!note)return;
+ toggleDmInbox(false);
+ openFriendChat(note.fromId);
 }
 async function pollDmNotifications(){
  if(!ACCOUNT.id||!ACCOUNT.token||dmNotificationBusy)return;
@@ -2539,22 +2596,23 @@ async function pollDmNotifications(){
  try{
   const data=await apiCall('/api/chat/notifications?after='+encodeURIComponent(dmNotificationCursor));
   const notes=Array.isArray(data.notifications)?data.notifications:[];
-  let added=0;
+  let addedNotes=[];
   for(const note of notes){
    if(!note||!note.id||dmNoticeQueue.some(existing=>existing.id===note.id))continue;
-   dmNoticeQueue.push(note);added++;
+   if(activeChatFriendId===note.fromId&&document.getElementById('friendChatModal').style.display==='flex')continue;
+   dmNoticeQueue.push(note);addedNotes.push(note);
   }
   if(notes.length){
-   // Preserve Supabase's original timestamp precision so rapid messages are not skipped.
+   // Keep database timestamp precision to avoid skipping messages sent very close together.
    const latest=notes[notes.length-1].createdAt;
    if(latest&&Number.isFinite(Date.parse(latest)))dmNotificationCursor=latest;
    try{localStorage.setItem(dmCursorStorageKey(),dmNotificationCursor)}catch(error){}
   }
-  if(added){
-   saveDmNoticeQueue();renderDmNotification();
+  if(addedNotes.length){
+   dmNoticeQueue=dmNoticeQueue.slice(-30);
+   saveDmNoticeQueue();renderDmInbox();showDmToast(addedNotes[addedNotes.length-1]);
    try{snd(.48,.12);setTimeout(()=>snd(.32,.12),130)}catch(error){}
-   if(activeChatFriendId&&notes.some(note=>note.fromId===activeChatFriendId)&&document.getElementById('friendChatModal').style.display==='flex')loadFriendChat(true);
-  }
+  }else renderDmInbox();
  }catch(error){
   if(error.code==='ACCOUNT_BANNED')return;
  }finally{dmNotificationBusy=false}
@@ -2570,7 +2628,7 @@ async function startDmNotificationPolling(){
     try{localStorage.setItem(dmCursorStorageKey(),dmNotificationCursor)}catch(error){}
    }
   }
-  loadDmNoticeQueue();renderDmNotification();
+  loadDmNoticeQueue();renderDmInbox();
   await pollDmNotifications();
   if(dmNotificationTimer)clearInterval(dmNotificationTimer);
   dmNotificationTimer=setInterval(pollDmNotifications,5000);
