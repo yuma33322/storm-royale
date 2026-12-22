@@ -2506,5 +2506,75 @@ async function sendFriendChat(){
 document.getElementById('friendChatInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();sendFriendChat()}});
 setInterval(()=>{if(activeChatFriendId&&document.getElementById('friendChatModal').style.display==='flex')loadFriendChat(true)},3500);
 
+let dmNotificationCursor='',dmNotificationTimer=0,dmNoticeQueue=[],dmNotificationBusy=false;
+function dmCursorStorageKey(){return 'stormRoyaleDmCursor:'+ACCOUNT.id}
+function dmQueueStorageKey(){return 'stormRoyaleDmQueue:'+ACCOUNT.id}
+function saveDmNoticeQueue(){try{localStorage.setItem(dmQueueStorageKey(),JSON.stringify(dmNoticeQueue.slice(-30)))}catch(error){}}
+function loadDmNoticeQueue(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(dmQueueStorageKey())||'[]');
+  dmNoticeQueue=Array.isArray(saved)?saved.filter(note=>note&&note.fromId&&note.id):[];
+ }catch(error){dmNoticeQueue=[]}
+}
+function renderDmNotification(){
+ const toast=document.getElementById('dmNotificationToast');
+ if(!toast)return;
+ const note=dmNoticeQueue[0];
+ if(!note){toast.style.display='none';return}
+ document.getElementById('dmNotificationTitle').textContent=note.fromAdmin?'管理者から新着DM！':'新着DMが届きました！';
+ document.getElementById('dmNotificationText').textContent=(note.fromName||'プレイヤー')+'：'+String(note.message||'').slice(0,90)+(dmNoticeQueue.length>1?'　（ほか '+(dmNoticeQueue.length-1)+' 件）':'');
+ toast.style.display='flex';
+}
+function openDmNotification(){
+ const note=dmNoticeQueue.shift();
+ saveDmNoticeQueue();renderDmNotification();
+ if(note&&note.fromId)openFriendChat(note.fromId);
+}
+function dismissDmNotification(){
+ dmNoticeQueue.shift();saveDmNoticeQueue();renderDmNotification();
+}
+async function pollDmNotifications(){
+ if(!ACCOUNT.id||!ACCOUNT.token||dmNotificationBusy)return;
+ dmNotificationBusy=true;
+ try{
+  const data=await apiCall('/api/chat/notifications?after='+encodeURIComponent(dmNotificationCursor));
+  const notes=Array.isArray(data.notifications)?data.notifications:[];
+  let added=0;
+  for(const note of notes){
+   if(!note||!note.id||dmNoticeQueue.some(existing=>existing.id===note.id))continue;
+   dmNoticeQueue.push(note);added++;
+  }
+  if(notes.length){
+   const latest=notes.reduce((value,note)=>Math.max(value,Date.parse(note.createdAt)||0),Date.parse(dmNotificationCursor)||0);
+   if(latest>0)dmNotificationCursor=new Date(latest).toISOString();
+   try{localStorage.setItem(dmCursorStorageKey(),dmNotificationCursor)}catch(error){}
+  }
+  if(added){
+   saveDmNoticeQueue();renderDmNotification();
+   try{snd(.48,.12);setTimeout(()=>snd(.32,.12),130)}catch(error){}
+   if(activeChatFriendId&&notes.some(note=>note.fromId===activeChatFriendId)&&document.getElementById('friendChatModal').style.display==='flex')loadFriendChat(true);
+  }
+ }catch(error){
+  if(error.code==='ACCOUNT_BANNED')return;
+ }finally{dmNotificationBusy=false}
+}
+async function startDmNotificationPolling(){
+ try{
+  await ensureAccount();
+  if(!dmNotificationCursor){
+   try{dmNotificationCursor=localStorage.getItem(dmCursorStorageKey())||''}catch(error){}
+   if(!dmNotificationCursor){
+    dmNotificationCursor=new Date().toISOString();
+    try{localStorage.setItem(dmCursorStorageKey(),dmNotificationCursor)}catch(error){}
+   }
+  }
+  loadDmNoticeQueue();renderDmNotification();
+  await pollDmNotifications();
+  if(dmNotificationTimer)clearInterval(dmNotificationTimer);
+  dmNotificationTimer=setInterval(pollDmNotifications,5000);
+ }catch(error){}
+}
+startDmNotificationPolling();
+
 document.addEventListener('keydown',event=>{if(state==='play')return;const target=event.target;if(target&&(target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.isContentEditable))return;const now=Date.now();if(now-adminCommandLastAt>3000)adminCommandBuffer='';adminCommandLastAt=now;if(!event.key||event.key.length!==1)return;adminCommandBuffer=(adminCommandBuffer+event.key.toLowerCase()).slice(-10);if(adminCommandBuffer==='stormadmin'){adminCommandBuffer='';event.preventDefault();event.stopPropagation();openAdminPanel()}},true);
 </script></body></html>
