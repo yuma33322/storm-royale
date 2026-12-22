@@ -79,8 +79,11 @@ function isMatchPresence(presence) {
   if (!presence) return false;
   if (presence.stage === 'match') return true;
   if (presence.stage === 'lobby') return false;
-  return (presence.mode === 'ffa' || presence.mode === 'standard') &&
-    Number.isFinite(presence.x) && Number.isFinite(presence.y) && Number.isFinite(presence.z);
+  const matchMode = presence.mode === 'ffa' || presence.mode === 'standard';
+  if (!matchMode) return false;
+  // Older clients may not yet include the explicit stage field.
+  if (presence.ready === 1) return true;
+  return Number.isFinite(presence.x) && Number.isFinite(presence.y) && Number.isFinite(presence.z);
 }
 function cleanUsername(raw) {
   return String(raw == null ? '' : raw).normalize('NFKC').trim().replace(/\s+/g, ' ');
