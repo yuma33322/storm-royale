@@ -700,7 +700,7 @@ wss.on('connection', async (ws, req) => {
       if (!current) { current = new Map(); current.hostId = id; rooms.set(data.name, current); }
       if (current.size >= 8) return;
       room = data.name;
-      current.set(id, { ws, pres: { hs: current.hostId === id ? 1 : 0 }, lastBotHit: 0 });
+      current.set(id, { ws, pres: { hs: current.hostId === id ? 1 : 0 }, lastBotHit: 0, playerHitTimes: [] });
       broadcast(room);
     } else if (data.t === 'pres' && room && data.patch && typeof data.patch === 'object' && !Array.isArray(data.patch)) {
       const current = rooms.get(room);
@@ -719,7 +719,7 @@ wss.on('connection', async (ws, req) => {
       if (!sender) return;
       const type = String(data.payload.type || '');
       const hostOnly = ['bots', 'drop', 'matchEnd', 'playerDamage', 'kill', 'buildPlaced', 'buildRemoved', 'buildDenied'];
-      const peerRequests = ['buildRequest', 'buildRemoveRequest'];
+      const peerRequests = ['buildRequest', 'buildRemoveRequest', 'playerHit'];
       if (hostOnly.includes(type) && !sender.pres.hs) return;
       if (type === 'botHit') {
         if (sender.pres.hs) return;
@@ -730,7 +730,19 @@ wss.on('connection', async (ws, req) => {
         sender.lastBotHit = Date.now();
       } else if (peerRequests.includes(type)) {
         if (sender.pres.hs) return;
-        if (type === 'buildRequest') {
+        if (type === 'playerHit') {
+          const targetPeer = String(data.payload.target || '');
+          const damage = Number(data.payload.damage);
+          const target = current.get(targetPeer);
+          if (!/^[A-Za-z0-9_-]{1,48}$/.test(targetPeer) || targetPeer === id || !target) return;
+          if (sender.pres.mode !== 'ffa' || sender.pres.ready !== 1 || sender.pres.al !== 1) return;
+          if (target.pres.mode !== 'ffa' || target.pres.ready !== 1 || target.pres.al !== 1) return;
+          if (!Number.isFinite(damage) || damage <= 0 || damage > 160) return;
+          const now = Date.now();
+          sender.playerHitTimes = (sender.playerHitTimes || []).filter(time => now - time < 100);
+          if (sender.playerHitTimes.length >= 16) return;
+          sender.playerHitTimes.push(now);
+        } else if (type === 'buildRequest') {
           const piece = data.payload.piece;
           if (!piece || typeof piece !== 'object' || Array.isArray(piece)) return;
           if (typeof piece.id !== 'string' || piece.id.length > 80) return;
@@ -738,10 +750,15 @@ wss.on('connection', async (ws, req) => {
           if (![piece.x, piece.y, piece.z, piece.rot].every(Number.isFinite)) return;
           if (Math.abs(piece.x) > 250 || Math.abs(piece.z) > 250 || piece.y < -5 || piece.y > 120) return;
           if (!Number.isInteger(piece.rot) || piece.rot < 0 || piece.rot > 3) return;
-        } else if (typeof data.payload.id !== 'string' || data.payload.id.length > 80) return;
-        const now = Date.now();
-        if (now - (sender.lastBuildRequest || 0) < 65) return;
-        sender.lastBuildRequest = now;
+          const now = Date.now();
+          if (now - (sender.lastBuildRequest || 0) < 65) return;
+          sender.lastBuildRequest = now;
+        } else {
+          if (typeof data.payload.id !== 'string' || data.payload.id.length > 80) return;
+          const now = Date.now();
+          if (now - (sender.lastBuildRequest || 0) < 65) return;
+          sender.lastBuildRequest = now;
+        }
       } else if (!hostOnly.includes(type)) return;
       if (type === 'bots' && (!Array.isArray(data.payload.bots) || data.payload.bots.length > 60)) return;
       if (type === 'matchEnd' && typeof data.payload.win !== 'boolean') return;
@@ -754,6 +771,11 @@ wss.on('connection', async (ws, req) => {
       if (type === 'buildDenied' && (typeof data.payload.target !== 'string' || data.payload.target.length > 80)) return;
       const packet = JSON.stringify({ t: 'game', from: id, payload: data.payload });
       if (packet.length > 7800) return;
+      if (type === 'playerHit') {
+        const hostClient = current.get(current.hostId);
+        if (hostClient && hostClient.ws.readyState === 1) hostClient.ws.send(packet);
+        return;
+      }
       for (const [peerId, client] of current) {
         if (peerId !== id && client.ws.readyState === 1) client.ws.send(packet);
       }
