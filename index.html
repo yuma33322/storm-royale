@@ -1680,28 +1680,33 @@ for(let i=0;i<c.d.pel;i++){const d=V(R(-sp,sp),R(-sp,sp),-1).normalize().applyQu
 const pt=hitscan(o,d,c.d.rg,c.d.d*RA[c.w.r].m,1);const ta=o.clone().addScaledVector(d,2).add(V(0,-.12,0));tracer(ta,pt);if(NET.on)lastShot={i:++shotId,a:[+ta.x.toFixed(1),+ta.y.toFixed(1),+ta.z.toFixed(1)],b:[+pt.x.toFixed(1),+pt.y.toFixed(1),+pt.z.toFixed(1)]}}
 P.pitch+=c.d.rc*(ads?.6:1);P.bloom=Math.min(.05,(P.bloom||0)+c.d.rc*.8);P.yaw+=R(-1,1)*c.d.rc*.5;fl.visible=true;setTimeout(()=>fl.visible=false,40);snd(c.k==='sn'?.6:.3);if(c.w.mag<=0&&P.ammo[c.k]>0)setTimeout(reload,300)}
 // ---- bots
-function findSafeBotSpawn(x,z){
+function findSafeBotSpawn(x,z,avoidEntities=false,playerGap=8,botGap=5){
 const test=(px,pz)=>{
 px=cl(px,-245,245);pz=cl(pz,-245,245);
 const y=H(px,pz),p={x:px,y,z:pz};
-return hits(p,1.8)?null:p;
+if(hits(p,1.8))return null;
+if(avoidEntities){
+ if(P.alive&&Math.hypot(px-P.p.x,pz-P.p.z)<playerGap)return null;
+ for(const other of bots)if(other&&!other.dead&&Math.hypot(px-other.p.x,pz-other.p.z)<botGap)return null;
+}
+return p;
 };
 let found=test(x,z);if(found)return found;
-for(let radius=2;radius<=36;radius+=2){
-const steps=Math.max(16,Math.ceil(radius*2));
+for(let radius=2;radius<=44;radius+=2){
+const steps=Math.max(20,Math.ceil(radius*2));
 for(let i=0;i<steps;i++){
 const a=i/steps*Math.PI*2;
 found=test(x+Math.cos(a)*radius,z+Math.sin(a)*radius);
 if(found)return found;
 }
 }
-for(let pz=-240;pz<=240;pz+=8)for(let px=-240;px<=240;px+=8){
+for(let pz=-240;pz<=240;pz+=6)for(let px=-240;px<=240;px+=6){
 found=test(px,pz);if(found)return found;
 }
 return {x:240,y:H(240,240),z:240};
 }
-function mkBot(x,z,team,ally){
-const safe=findSafeBotSpawn(x,z);x=safe.x;z=safe.z;
+function mkBot(x,z,team,ally,avoidEntities=false){
+const safe=findSafeBotSpawn(x,z,avoidEntities,ally?8:10,5.5);x=safe.x;z=safe.z;
 const g=new T.Group(),c=ally?0x3377ff:[0xcc3333,0xcc7722,0x8833aa,0x229988,0xaaaa22][team%5];
 const M=(w,h,d,x,y,z,col)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(col));m.position.set(x,y,z);g.add(m);return m},head=M(.36,.36,.36,0,1.68,0,0xf0c8a0),parts=[M(.55,.7,.32,0,1.15,0,c),head,M(.2,.7,.2,-.14,.38,0,0x333a50),M(.2,.7,.2,.14,.38,0,0x333a50),M(.16,.6,.16,-.38,1.15,0,c),M(.16,.6,.16,.38,1.15,0,c),M(.42,.14,.42,0,1.9,0,c),M(.4,.5,.15,0,1.15,.24,0x553322),M(.06,.08,.5,.3,1.1,-.3,0x222222)];
 g.position.set(x,safe.y,z);scene.add(g);
@@ -2070,19 +2075,31 @@ if(NET.mode==='ffa'){
 }else{
  total=48;
  const allies=n-1,en=total-1-allies;
- for(let i=0;i<allies-peers.filter(p=>!p.isMe).length;i++)mkBot(R(-30,30),R(-30,30),0,1);
- peers.filter(p=>!p.isMe).forEach(p=>{
-  const b=mkBot(p.presence.x||0,p.presence.z||0,0,1);
+ // Place the player before creating bots, then reserve separate AI spawn positions.
+ P.p.set(SR(-120,120)+R(-4,4),H(0,0)+130,SR(-80,120)+R(-4,4));
+ const remotePeers=peers.filter(p=>!p.isMe);
+ const localAllies=Math.max(0,allies-remotePeers.length);
+ for(let i=0;i<localAllies;i++){
+  const angle=i*2.399963229728653,radius=9+Math.floor(i/8)*5;
+  const sx=P.p.x+Math.cos(angle)*radius,sz=P.p.z+Math.sin(angle)*radius;
+  const spawn=findSafeBotSpawn(sx,sz,true,8,5.5);
+  mkBot(spawn.x,spawn.z,0,1,true);
+ }
+ remotePeers.forEach(p=>{
+  const px=Number.isFinite(p.presence&&p.presence.x)?p.presence.x:0;
+  const pz=Number.isFinite(p.presence&&p.presence.z)?p.presence.z:0;
+  const b=mkBot(px,pz,0,1);
   b.remote=1;b.playerAvatar=1;b.playerPeer=p.peer;b.playerName=(p.presence&&p.presence.nm)||'Player';
   NET.rm[p.peer]=b;
  });
  if(!NET.on||NET.host){
-  for(let i=0;i<en;i++){let x,z;do{x=R(-220,220);z=R(-220,220)}while(Math.hypot(x,z)<40);mkBot(x,z,1+Math.floor(i/n),0)}
+  for(let i=0;i<en;i++){
+   let x,z;do{x=R(-220,220);z=R(-220,220)}while(Math.hypot(x,z)<40);
+   mkBot(x,z,1+Math.floor(i/n),0,true);
+  }
  }
- P.p.set(SR(-120,120)+R(-4,4),H(0,0)+130,SR(-80,120)+R(-4,4));
- bots.filter(b=>b.ally&&!b.remote).forEach(b=>b.p.set(P.p.x,0,P.p.z));
  if(NET.r)NET.r.presence({mode:'standard',ready:0});
-}
+
 state='play';checkEnd();ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();
 msg(NET.mode==='ffa'?'フレンド全員対戦！ 最後の1人を目指せ！':'降下中！ WASDで着地点を調整');
 last=performance.now();loop();
