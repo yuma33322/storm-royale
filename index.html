@@ -2565,7 +2565,8 @@ async function startDmNotificationPolling(){
   if(!dmNotificationCursor){
    try{dmNotificationCursor=localStorage.getItem(dmCursorStorageKey())||''}catch(error){}
    if(!dmNotificationCursor){
-    dmNotificationCursor=new Date().toISOString();
+    // First activation also catches recent DMs sent while this player was offline.
+    dmNotificationCursor=new Date(Date.now()-7*24*60*60*1000).toISOString();
     try{localStorage.setItem(dmCursorStorageKey(),dmNotificationCursor)}catch(error){}
    }
   }
