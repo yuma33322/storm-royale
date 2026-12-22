@@ -305,12 +305,15 @@ async function handleApi(req, res, url) {
         }
         const users = rows.map(player => {
           const ban = banById[player.id];
+          const online = isOnline(player.id);
           return {
             id: player.id,
             name: player.name,
             createdAt: player.created_at,
-            online: isOnline(player.id),
-            liveStatus: liveByPlayer.get(player.id)?.stage || '',
+            online,
+            // Any online player outside a match is considered to be in the game lobby,
+            // even when they are not currently inside a party room.
+            liveStatus: liveByPlayer.get(player.id)?.stage || (online ? 'lobby' : ''),
             roomCode: liveByPlayer.get(player.id)?.roomCode || '',
             banned: !!ban,
             banReason: ban ? ban.reason : ''
