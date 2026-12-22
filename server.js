@@ -75,6 +75,13 @@ function isOnline(id) {
 function publicUser(user) {
   return user ? { id: user.id, name: user.name, online: isOnline(user.id) } : null;
 }
+function isMatchPresence(presence) {
+  if (!presence) return false;
+  if (presence.stage === 'match') return true;
+  if (presence.stage === 'lobby') return false;
+  return (presence.mode === 'ffa' || presence.mode === 'standard') &&
+    Number.isFinite(presence.x) && Number.isFinite(presence.y) && Number.isFinite(presence.z);
+}
 function cleanUsername(raw) {
   return String(raw == null ? '' : raw).normalize('NFKC').trim().replace(/\s+/g, ' ');
 }
@@ -312,8 +319,7 @@ async function handleApi(req, res, url) {
         for (const [roomName, room] of rooms) {
           const players = [...room.entries()].map(([peer, client]) => {
             const pres = client.pres || {};
-            const inMatch = (pres.mode === 'ffa' || pres.mode === 'standard') &&
-              Number.isFinite(pres.x) && Number.isFinite(pres.y) && Number.isFinite(pres.z);
+            const inMatch = isMatchPresence(pres);
             return {
               peer,
               playerId: client.playerId || '',
@@ -327,6 +333,7 @@ async function handleApi(req, res, url) {
               alive: pres.al === 1 || pres.al === 2,
               down: pres.al === 2,
               mode: pres.mode === 'ffa' ? 'ffa' : (pres.mode === 'standard' ? 'standard' : ''),
+              stage: inMatch ? 'match' : 'lobby',
               inMatch
             };
           });
@@ -352,7 +359,7 @@ async function handleApi(req, res, url) {
         const liveByPlayer = new Map();
         for (const [roomName, room] of rooms) {
           const members = [...room.values()];
-          const stage = members.some(client => client.pres && (client.pres.mode === 'ffa' || client.pres.mode === 'standard') && Number.isFinite(client.pres.x) && Number.isFinite(client.pres.y) && Number.isFinite(client.pres.z)) ? 'match' : 'lobby';
+          const stage = members.some(client => isMatchPresence(client.pres)) ? 'match' : 'lobby';
           for (const client of members) if (client.playerId) liveByPlayer.set(client.playerId, { stage, roomCode: roomName.replace(/^party-/, '').toUpperCase() });
         }
         const users = rows.map(player => {
