@@ -2378,8 +2378,19 @@ async function adminOpenPlayerPage(playerId){
   if(!user)throw new Error('プレイヤーが見つかりません。');
   adminSelectedPlayer=user;
   adminSpectatorCode=user.roomCode||'';
+  // Recover the room from live snapshots if the player-list response was briefly stale.
+  if(!adminSpectatorCode&&user.online){
+   const liveResponse=await fetch('/api/admin/live',{headers:{'Authorization':'Bearer '+adminSessionToken},cache:'no-store'});
+   const liveData=await liveResponse.json().catch(()=>({}));
+   const liveRoom=(Array.isArray(liveData.rooms)?liveData.rooms:[]).find(room=>room.players.some(player=>player.playerId===id));
+   if(liveRoom){
+    adminSpectatorCode=liveRoom.code;
+    user.roomCode=liveRoom.code;
+    user.liveStatus=liveRoom.stage;
+   }
+  }
   adminRenderSpectator();
-  if(user.roomCode)await adminRefreshLive();
+  if(adminSpectatorCode)await adminRefreshLive();
  }catch(error){
   document.getElementById('adminSpectatorStage').textContent='情報を表示できません：'+(error.message||'取得に失敗しました');
  }
