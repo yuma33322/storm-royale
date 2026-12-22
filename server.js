@@ -136,11 +136,12 @@ async function hasAdminDmPair(userId, otherId) {
     query: q({
       select: 'message',
       or: '(and(from_id.eq.' + userId + ',to_id.eq.' + otherId + '),and(from_id.eq.' + otherId + ',to_id.eq.' + userId + '))',
+      message: 'like.' + ADMIN_DM_MARKER + '*',
       order: 'created_at.desc',
-      limit: '100'
+      limit: '1'
     })
   });
-  return (rows || []).some(row => typeof row.message === 'string' && row.message.startsWith(ADMIN_DM_MARKER));
+  return !!(rows && rows.length);
 }
 async function canChatPair(userId, otherId) {
   if (await isFriendPair(userId, otherId)) return true;
@@ -272,6 +273,7 @@ async function handleApi(req, res, url) {
         const targetId = String(body.targetId || '').trim().toUpperCase();
         const message = String(body.message || '').trim();
         if (!/^SR-[A-F0-9]{6}$/.test(targetId)) return json(res, 400, { error: '送り先のプレイヤーIDが正しくありません。' });
+        if (targetId === admin.playerId) return json(res, 400, { error: '自分自身にはDMを送信できません。' });
         if (!message || message.length > 500 || message.includes(ADMIN_DM_MARKER)) return json(res, 400, { error: 'メッセージは1〜500文字で入力してください。' });
         const targets = await getPlayers([targetId]);
         if (!targets.length) return json(res, 404, { error: '送り先のプレイヤーが見つかりません。' });
@@ -618,9 +620,8 @@ async function handleApi(req, res, url) {
         }
         throw err;
       }
-      const isFriend = await isFriendPair(user.id, targetId);
-      const hasAdminConversation = (messages || []).some(row => typeof row.message === 'string' && row.message.startsWith(ADMIN_DM_MARKER));
-      if (!isFriend && !hasAdminConversation) return json(res, 403, { error: 'フレンド、または管理者からDMが届いた相手とのみチャットできます。' });
+      const allowed = await isFriendPair(user.id, targetId) || await hasAdminDmPair(user.id, targetId);
+      if (!allowed) return json(res, 403, { error: 'フレンド、または管理者からDMが届いた相手とのみチャットできます。' });
       return json(res, 200, {
         peer: people[0] ? { id: people[0].id, name: people[0].name } : { id: targetId, name: 'Player' },
         messages: messages.reverse().map(row => {
