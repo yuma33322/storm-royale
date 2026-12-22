@@ -2099,7 +2099,7 @@ if(NET.mode==='ffa'){
   }
  }
  if(NET.r)NET.r.presence({mode:'standard',ready:0});
-
+}
 state='play';checkEnd();ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();
 msg(NET.mode==='ffa'?'フレンド全員対戦！ 最後の1人を目指せ！':'降下中！ WASDで着地点を調整');
 last=performance.now();loop();
